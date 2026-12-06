@@ -117,6 +117,10 @@ sideloadable APK and supplies generic native ports. It is the Android twin of
 - **Exceptions.** A deviation from a stack invariant is a dated exception entry
   with an owner, a reason, and a removal plan; an expired exception fails the
   gate. Do not hide a deviation in a comment or an allow-list.
+- **Brains are local-only.** `.positronic/` is per-checkout memory and is
+  ignored at every level. A pre-commit hook and the `Repository hygiene` CI job
+  reject tracked or historical `.positronic`/`memory.db` files. Never add,
+  copy, or force-add a brain to this public repository.
 - **Fixtures.** Tests use temporary directories and neutral paths; no real
   accounts, user content, internal hosts, or secrets. The structural scan and
   pinned reusable gate are authoritative.
@@ -143,6 +147,7 @@ README.md                     public overview and target workflow
 AGENTS.md                     this guide
 LICENSE                       MIT
 .github/workflows/ci-gate.yml pinned shared Security gate
+.github/workflows/repo-hygiene.yml no-brain guard
 schema/sure-apk.schema.json   canonical consumer manifest
 packages/bridge-js/           zero-dep TypeScript bridge client
 packages/android-runtime/     Kotlin runtime library + manifests/resources

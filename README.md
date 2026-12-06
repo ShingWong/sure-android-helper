@@ -205,6 +205,7 @@ README.md                     this file
 AGENTS.md                     repository rules for contributors/agents
 LICENSE                       MIT
 .github/workflows/ci-gate.yml pinned shared Security gate
+.github/workflows/repo-hygiene.yml no-brain guard
 schema/sure-apk.schema.json   consumer manifest schema
 packages/bridge-js/           browser/WebView client SDK
 packages/android-runtime/     Kotlin runtime library

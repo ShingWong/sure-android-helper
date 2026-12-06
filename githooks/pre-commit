@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+set -eu
+
+# Positronic brains are per-checkout memory. Never commit them, even with -f.
+bad=$(git diff --cached --name-only --diff-filter=ACMR |
+  grep -E '(^|/)\.positronic(/|$)|(^|/)memory\.db$' || true)
+
+if [ -n "$bad" ]; then
+  printf '%s\n' "Positronic brain files must never be committed:" "$bad" >&2
+  exit 1
+fi

@@ -65,8 +65,14 @@ secrets/
 !.env.example
 google-services.json
 
-# Local memory / generated analysis
+# Local Positronic brain (per-checkout memory — never commit)
 .positronic/
+**/.positronic/
+**/.positronic/**
+**/.positronic/**/*.db
+**/.positronic/**/*.sqlite
+
+# Local memory / generated analysis
 graphify-out/
 .cache/
 tmp/
