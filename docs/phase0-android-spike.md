@@ -15,7 +15,7 @@
 
 | Component | Version / value |
 | --- | --- |
-| JDK | OpenJDK 17.0.21.1 |
+| JDK | OpenJDK 17 update 21 (build 1) |
 | Node | 22.23.5 |
 | Gradle (wrapper) | 8.11.1 (`sha256 f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6`) |
 | Android Gradle Plugin | 8.10.1 |
@@ -158,8 +158,9 @@ Evidence:
 ## 5. Exp 3 — TLS / STARTTLS / DNS / HTTP
 
 Neutral local servers listen on `0.0.0.0:9443` (HTTPS), `9444` (implicit TLS
-echo), `9587` (STARTTLS) and `15353/udp` (DNS), reached from the emulator at
-`10.0.2.2`. The CA and server key are generated at runtime by
+echo), `9587` (STARTTLS) and `15353/udp` (DNS), reached from the emulator
+through the standard Android emulator host alias. The CA and server key are
+generated at runtime by
 `tools/gen_test_certs.sh` into a temp dir and never committed. The CA is passed
 to instrumentation as `-e ca_pem_b64`, not as a file in the repo.
 
@@ -319,7 +320,7 @@ not run.
 - Test certificates and keystores are generated under temp dirs and are **not**
   in this repository; `.gitignore` excludes `*.jks`, `*.pem`, `*.key` and
   build outputs.
-- Evidence contains only `example.com`, `10.0.2.2`, loopback, synthetic
-  mail rows and throwaway certificate fingerprints.
+- Evidence contains only `example.com`, the Android emulator host alias,
+  loopback, synthetic mail rows and throwaway certificate fingerprints.
 - No `package.json`, no M1 code, no product logic and no changes to `main` are
   part of this spike branch.
