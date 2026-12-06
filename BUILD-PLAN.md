@@ -102,7 +102,7 @@ sure-android-helper/
       src/
         index.ts                 # SureAndroidBridge (feature detect, binary/base64, RPC)
         tcp.ts                   # Generic TCP/TLS + STARTTLS stream client
-        dns.ts                   # Generic DNS lookup client (MX/SRV/TXT/A/AAAA)
+        dns.ts                   # Generic DNS lookup client (MX, SRV, TXT, A, AAAA)
         http.ts                  # Generic bounded HTTPS fetch client
         keystore.ts              # Generic Keystore secret store client
         sqlite.ts                # Generic SQLite exec/transaction client (per M0)
@@ -123,7 +123,7 @@ sure-android-helper/
           BridgeRouter.kt        # Origin-checked listener, binary/base64 framing, credits
           KeystorePort.kt        # Android Keystore AES-256-GCM secret store
           TcpTlsPort.kt          # SSLSocket + SNI + HTTPS hostname verify + STARTTLS
-          DnsPort.kt             # Generic DNS resolver (MX/SRV/TXT/A/AAAA)
+          DnsPort.kt             # Generic DNS resolver (MX, SRV, TXT, A, AAAA)
           HttpPort.kt            # Bounded HTTPS client (timeouts, size caps, TLS fail-closed)
           SqlitePort.kt          # Bundled modern SQLite + FTS5 + RETURNING (per M0)
           ForegroundKeeper.kt    # specialUse Foreground Service + notification channel
