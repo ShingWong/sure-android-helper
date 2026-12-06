@@ -70,7 +70,7 @@ A product provides a `sure-apk.json` manifest plus its built assets:
   "assetsDir": "dist/web",
   "requiredAssets": ["index.html", "app.js"],
   "icon": "assets/icon.png",
-  "minSdk": 26,
+  "minSdk": 29,
   "compileSdk": 36,
   "targetSdk": 36,
   "abiFilters": ["arm64-v8a", "x86_64"],
@@ -131,8 +131,8 @@ against the real consumer store.
 
 | Stage | Deliverable |
 | --- | --- |
-| **Stage 0** | Governance/spec delta in the owning product repositories and hub registration; authorizes a generic Android host runtime and unblocks the APK. |
-| **M0** | Phase 0 Android spike. Committed evidence + explicit GO/NO-GO: WebView feature floor, modern-SQLite conformance, TLS/DNS/HTTP, bridge throughput, IME/rotation/renderer death, 16 KB pages, signed APK install/upgrade/rollback. |
+| **Stage 0** | **Done 2026-12-06.** Governance/spec delta in the owning product repositories and hub registration; authorizes a generic Android host runtime and unblocks the APK. |
+| **M0** | **Done 2026-12-06 — GO (conditional).** Phase 0 evidence in `docs/phase0-android-spike.md`: WebView floor, bundled-SQLite conformance, TLS/DNS/HTTP, 20 MiB bridge, IME/rotation/renderer death, 16 KB pages, signed APK install/upgrade/rollback. Locked fallbacks: bundled SQLite, base64 negotiation, `minSdk 29`. Physical-arm64 performance and the updater UI remain open. |
 | **M1a** | Hardened WebView shell, bridge router, `bridge-js` core, test harness, CI. |
 | **M1b** | Generic native ports, `sure-apk`, signing, docs, npm `v0.1.0`. |
 | **M2** | First consumer: `sure-mail` standalone Android APK (`sure-mail` `v0.3.0`). |
@@ -179,8 +179,9 @@ optional `SURE_SECURITY_TOKEN` secret enables the private denylist; without it,
 the public structural rules still run.
 
 Android instrumented tests use this repository's own Gradle/AVD harness, with an
-API 36 baseline and API 26/30/33 compatibility targets. It does not depend on a
-consumer repository's test script. Performance numbers are measured on a
+API 36 baseline and API 30/33/36 compatibility targets. API 26 on its stock
+WebView 69 is recorded as NO-GO in `docs/compatibility.md`. It does not depend
+on a consumer repository's test script. Performance numbers are measured on a
 physical arm64 device, never on the software emulator.
 
 ## Documentation

@@ -163,9 +163,10 @@ docs/                         design, threat model, bridge, compatibility, error
 - **TypeScript:** ESM, Node 22, strict mode, zero runtime dependencies unless
   explicitly justified. `bridge-js` must remain usable in a WebView and under
   `node --test` with a deterministic mock `WebMessagePort`.
-- **Kotlin:** package `com.shingwong.sure.android`; API-26 floor, compile/target
-  36; no GMS/Firebase. Runtime code, tests, fixtures, and contract docs must
-  stay product-neutral; the README may name the consumers.
+- **Kotlin:** package `com.shingwong.sure.android`; API-29 floor (M0 applied
+  the documented fallback from API 26), compile/target 36; no GMS/Firebase.
+  Runtime code, tests, fixtures, and contract docs must stay product-neutral;
+  the README may name the consumers.
 - **ABI:** release APKs are `arm64-v8a`; `x86_64` is for emulator/dev. 32-bit
   `armeabi-v7a` is explicitly excluded unless the owner changes
   `docs/compatibility.md`.

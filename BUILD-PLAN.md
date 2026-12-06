@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Build Plan: `sure-android-helper` (Revision 2 — Post-Review)
+# Build Plan: `sure-android-helper` (Revision 3 — M0 Applied)
 
-**Status:** Revised build plan (all P0/P1 findings from `BUILD-PLAN-REVIEW.md` resolved; owner decisions locked)
+**Status:** Revised build plan (all P0/P1 findings from `BUILD-PLAN-REVIEW.md` resolved; M0 functional evidence committed; the documented M0 fallbacks are applied — bundled SQLite locked, `minSdk 29`, base64 negotiation mandatory). Physical-arm64 performance and the user-confirmed updater UI remain `OPEN`.
 **Repository:** `https://github.com/ShingWong/sure-android-helper` (`@shing.wong/sure-android-helper`)
 **Target Consumers:** `sure-mail` (M2, first consumer), `sure-agent-term` (M3, second consumer)
 **Licence:** MIT (permissive dependencies only: MIT / Apache-2.0 / BSD / ISC; zero GPL, zero Google Play Services / GMS / Firebase)
@@ -13,9 +13,9 @@
 | Decision | Locked Choice |
 | --- | --- |
 | **Governance / Spec delta** | **Explicit new program** authorizing a generic Android host runtime (zero product logic). Stage 0 records the decision and spec delta in the owning product repositories and the hub before M0 begins. |
-| **Storage backend** | **Whatever Phase 0 proves** against the real `sure-mail-model` v6 workload — comparing WebView OPFS (only if `crossOriginIsolated` + `SharedArrayBuffer` + OPFS + SAH pool + module workers + COOP/COEP all pass across target WebView versions) vs. **bundled modern SQLite** (`androidx.sqlite:sqlite-bundled`, Apache-2.0). Android API-26 framework SQLite is **explicitly rejected**. |
+| **Storage backend** | **Locked by M0 (2026-12-06): bundled modern SQLite** (`androidx.sqlite:sqlite-bundled`, Apache-2.0, SQLite 3.50.1). WebView OPFS + `sqlite3.wasm` is **NO-GO**: Android WebView does not enable cross-origin isolation, so `SharedArrayBuffer`/SAH pool are unavailable on the tested API 26/30/33/36 stock providers. Android API-26 framework SQLite remains **explicitly rejected**. |
 | **At-rest security model** | **Android FBE + app sandbox + `allowBackup="false"` + `dataExtractionRules` + `KeystorePort`-encrypted credentials/secrets** (encrypts consumer account credentials and wraps vault/SSH key material). Full SQLCipher DB encryption is **not** required for v0.1/v0.3. |
-| **SDK & ABI targets** | **`minSdk = 26`**, **`compileSdk = 36`**, **`targetSdk = 36`** (matching the existing `scripts/android-emulator.mjs` rig). **`abiFilters = ["arm64-v8a", "x86_64"]`** (`arm64-v8a` for release APKs; `x86_64` for emulator/dev; 32-bit `armeabi-v7a` explicitly excluded; 16 KB page alignment verified for all bundled `.so` files). |
+| **SDK & ABI targets** | **`minSdk = 29`** (M0 applied the documented fallback: API 26 stock WebView 69 lacks `WEB_MESSAGE_LISTENER`, module workers and OPFS; the runtime WebView-floor gate remains mandatory), **`compileSdk = 36`**, **`targetSdk = 36`**. **`abiFilters = ["arm64-v8a", "x86_64"]`** (`arm64-v8a` for release APKs; `x86_64` for emulator/dev; 32-bit `armeabi-v7a` explicitly excluded; 16 KB page alignment verified for all bundled `.so` files). |
 | **APK update UX** | **User-confirmed updates** via Android `PackageInstaller` + `REQUEST_INSTALL_PACKAGES` + `FileProvider` + immutable `PendingIntent` + same-signer check + monotonic `versionCode` + SHA-256 verification. Silent updates are explicitly out of scope. |
 | **M3 SSH2 engine** | **Pure-JVM SSH2 first** (`sshj` or Apache MINA SSHD, Apache-2.0) to avoid NDK, ABI, and 16 KB page-size risk unless benchmarks justify Rust `russh` (`cargo-ndk`, `-Wl,-z,max-page-size=16384`). **No GPL BusyBox.** |
 
@@ -108,7 +108,7 @@ sure-android-helper/
         sqlite.ts                # Generic SQLite exec/transaction client (per M0)
         lifecycle.ts             # Foreground keeper, back nav, IME insets, updater
       test/                      # node --test against mock WebMessagePort (binary + base64)
-    android-runtime/             # Reusable Kotlin Android library (minSdk 26, compile/target 36)
+    android-runtime/             # Reusable Kotlin Android library (minSdk 29, compile/target 36)
       build.gradle.kts           # Shipped inside npm tarball (avoids Maven Central publish;
                                  # AndroidX/Google Maven deps pinned via Gradle verification)
       src/main/
@@ -175,7 +175,7 @@ Validated by `schema/sure-apk.schema.json` (`sure-apk verify --check`):
   "assetsDir": "packages/ui/dist-web",
   "requiredAssets": ["index.html", "core.wasm", "store-worker.js"],
   "icon": "assets/icon.png",
-  "minSdk": 26,
+  "minSdk": 29,
   "compileSdk": 36,
   "targetSdk": 36,
   "abiFilters": ["arm64-v8a", "x86_64"],
@@ -264,6 +264,11 @@ contradicting existing docs:
 
 ### M0 — Phase 0 Android Spike (Evidence Committed to `main` — Hard Gate)
 
+**Status (2026-12-06):** functional evidence committed to
+`docs/phase0-android-spike.md`; matrix reference in `docs/compatibility.md`.
+Overall **GO (conditional)** for M1a. Physical-arm64 performance and the
+user-confirmed `PackageInstaller` UI remain `OPEN`/`MANUAL`.
+
 Run on throwaway branch `spike/android-m0`; **commit the final evidence report
 to `docs/phase0-android-spike.md` on `main`** (same discipline as
 `sure-agent-term/docs/phase0-spike.md`).
@@ -283,10 +288,10 @@ to `docs/phase0-android-spike.md` on `main`** (same discipline as
 | 5 | **IME, rotation, `onRenderProcessGone` & 16 KB pages** | Verify `WindowInsetsCompat` `visualViewport.height` with soft keyboard at `390dp`, screen rotation without losing `sessionStorage` state, clean recovery on simulated renderer death, and 16 KB ELF alignment check on all bundled `.so` libs (`arm64-v8a`). |
 | 6 | **Signed APK build, install, upgrade & rollback** | Build signed `arm64-v8a` + `x86_64` APKs on `ubuntu-latest` CI (pinned Gradle/AGP/Kotlin/JDK), verify `apksigner verify --verbose`, test `v1 → v2` user-confirmed in-place upgrade (same signer, preserving DB/Keystore) and verify mismatched-signer / downgrade rejection. Budget: clean shell APK `<= 15 MiB`. |
 
-**Explicit NO-GO Fallbacks:**
-- If WebView OPFS SQLite fails on any target API/WebView → **lock `androidx.sqlite:sqlite-bundled` (`SqlitePort.kt`)** (expected outcome).
-- If `WEB_MESSAGE_ARRAY_BUFFER` is missing on older WebViews → **auto-negotiate base64 fallback** transparently in `bridge-js`.
-- If API 26 WebView cannot reliably run `WEB_MESSAGE_LISTENER` or `sure-ui` CSS → **raise `minSdk` to 29** (recorded explicitly in `docs/compatibility.md`) rather than shipping broken API 26 support.
+**Explicit NO-GO Fallbacks (applied by M0, 2026-12-06):**
+- WebView OPFS SQLite failed on every tested provider → **locked `androidx.sqlite:sqlite-bundled` (`SqlitePort.kt`)**.
+- `WEB_MESSAGE_ARRAY_BUFFER` was missing on WebView 83 (API 30) and 109 (API 33) → **base64 fallback is mandatory** in `bridge-js`.
+- API 26 stock WebView 69 could not run `WEB_MESSAGE_LISTENER` or module workers → **`minSdk` raised to 29** with a runtime WebView-floor gate (`E_ANDROID_WEBVIEW_UNSUPPORTED`). The exact matrix is recorded in `docs/compatibility.md`.
 
 ---
 
