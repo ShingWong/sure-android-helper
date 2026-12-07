@@ -58,6 +58,12 @@ Android Gradle Plugin 8.10.1, Kotlin 2.1.21, and JDK 17. It consumes
 `packages/android-runtime` as a Gradle project and applies the consumer's
 `compileSdk`/`targetSdk`/`minSdk`/`versionCode`/`versionName`/`abiFilters`.
 
+The generated `MainActivity` extends `SureWebViewActivity` and calls
+`GenericPorts.handlers(this, setOf(...))` with exactly the manifest's
+capabilities, so enabling a capability both hydrates its permissions and
+registers its bridge handler. A consumer that needs explicit STARTTLS ports or
+product plugins overrides `bridgeHandlers()`.
+
 ### `sign`
 
 ```bash

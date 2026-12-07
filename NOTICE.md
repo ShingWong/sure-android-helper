@@ -17,14 +17,13 @@ are Copyright the Project Sure contributors and licensed under MIT.
 | --- | --- | --- | --- |
 | `androidx.webkit:webkit` | 1.14.0 | Apache-2.0 | Hardened WebView, asset loader, message listener |
 | `androidx.core:core-ktx` | 1.17.0 | Apache-2.0 | `WindowInsetsCompat`, `ContextCompat`, `FileProvider` |
+| `androidx.sqlite:sqlite-bundled` | 2.6.1 | Apache-2.0 | Bundled SQLite 3.50.1 for the `sqlite` capability |
+| `dnsjava:dnsjava` | 3.6.3 | BSD-2-Clause | MX/SRV/TXT resolver for the `dns` capability |
+| `org.slf4j:slf4j-api` | 1.7.36 | MIT | Transitive from dnsjava; no binding is shipped |
 | Kotlin standard library | 2.1.21 | Apache-2.0 | Kotlin runtime used by the library |
 
 The `sure-apk` CLI has zero runtime dependencies. Its schema validator is
-first-party code.
-
-When a consumer enables the `sqlite` capability, the runtime-ports branch adds
-`androidx.sqlite:sqlite-bundled` (Apache-2.0, SQLite 3.50.1) as recorded in
-`docs/licenses.md`. The M1a/M1b CLI half does not implement that port.
+first-party code. The Gradle template adds no dependency of its own.
 
 ## Build and test dependencies
 

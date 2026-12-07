@@ -35,6 +35,7 @@ test("hydration replaces every placeholder and copies consumer assets", () => {
       "utf8",
     );
     assert.match(activity, /package com\.example\.sureapp/);
+    assert.match(activity, /GenericPorts\.handlers\(this, setOf\("keystore", "sqlite"\)\)/);
     assert.ok(existsSync(join(workDir, "app", "src", "main", "assets", "index.html")));
     assert.equal(existsSync(join(workDir, "app", "src", "main", "assets", "placeholder.txt")), false);
     assert.equal(result.plan.versionCode, 1000);
@@ -64,6 +65,11 @@ test("capabilities map to permissions and components", () => {
     assert.equal((manifest.match(/android\.permission\.INTERNET/g) ?? []).length, 1);
     const config = readFileSync(join(workDir, "app", "src", "main", "res", "values", "sure_apk_config.xml"), "utf8");
     assert.match(config, /https:\/\/example\.com\/app\/latest\.json/);
+    const activity = readFileSync(
+      join(workDir, "app", "src", "main", "kotlin", "com", "example", "sureapp", "MainActivity.kt"),
+      "utf8",
+    );
+    assert.match(activity, /GenericPorts\.handlers\(this, setOf\("keystore", "sqlite", "tcp-tls", "dns", "http", "foreground-service", "updater"\)\)/);
   } finally {
     removeDir(dir);
   }

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: MIT
 package {{APP_ID}}
 
+import com.shingwong.sure.android.BridgeHandler
+import com.shingwong.sure.android.GenericPorts
 import com.shingwong.sure.android.SureWebViewActivity
 
 /** Consumer-owned launcher shell. The hardened activity lives in the runtime. */
-class MainActivity : SureWebViewActivity()
+class MainActivity : SureWebViewActivity() {
+    override fun bridgeHandlers(): Map<String, BridgeHandler> =
+        GenericPorts.handlers(this, setOf({{CAPABILITIES}}))
+}

@@ -136,6 +136,7 @@ export function hydrateProject(options: HydrateOptions): HydratedProject {
     COMPILE_SDK: String(options.manifest.compileSdk),
     TARGET_SDK: String(options.manifest.targetSdk),
     ABI_FILTERS: options.manifest.abiFilters.map((abi) => `"${abi}"`).join(", "),
+    CAPABILITIES: options.manifest.capabilities.map((capability) => `"${capability}"`).join(", "),
     PERMISSIONS: permissionXml(capabilities.permissions),
     COMPONENTS: componentXml(capabilities.components),
     RUNTIME_DIR: gradleString(relative(workDir, runtimeDir)),

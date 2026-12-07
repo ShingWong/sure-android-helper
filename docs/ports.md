@@ -192,8 +192,8 @@ product behavior. A plugin's unknown operation fails with
 ## Manifest hydration
 
 A library manifest merges unconditionally, so the runtime declares components
-but **not** capability permissions. The `sure-apk` template (CLI branch) must
-add these when the consumer's `capabilities` array selects the port:
+but **not** capability permissions. The `sure-apk` template adds these when the
+consumer's `capabilities` array selects the port:
 
 | Capability | Permissions to hydrate |
 | --- | --- |
@@ -205,6 +205,19 @@ Already declared by the library manifest: `SureWebViewActivity`,
 `ForegroundKeeperService`, `UpdateInstallReceiver` (not exported), and the
 `FileProvider` authority `${applicationId}.sure.updates`. Keystore and SQLite
 need no Android permission.
+
+## Runtime wiring
+
+The generated `MainActivity` calls `GenericPorts.handlers(this, setOf(...))`
+with exactly the manifest's declared capabilities. `tcp-tls` maps to the `tcp`
+bridge port and `foreground-service` maps to `lifecycle`; the other capability
+names are the port names. No capability means no native handler, so the bridge
+fails closed with `E_ANDROID_CAPABILITY_DISABLED`.
+
+A consumer that needs explicit STARTTLS ports or a product plugin overrides
+`bridgeHandlers()` (or passes a configured `TcpTlsConfig`/`PluginRegistry` to
+`GenericPorts.handlers`). The generic default allows no STARTTLS port and
+registers no plugin.
 
 ## Error additions
 

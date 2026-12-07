@@ -12,15 +12,14 @@ sideloadable Android APK** that runs directly on the phone:
   threads, drafts, terminals, xterm, PTYs, or SSH. Product adapters live in the
   product repositories.
 
-> **Status: M1b CLI/schema/release scaffolding.** The M1a shell, bridge, and
-> `bridge-js` client are implemented. This branch adds the canonical
-> `schema/sure-apk.schema.json`, the zero-dependency `sure-apk` CLI, the neutral
-> Gradle template, and a blocked tag-only release workflow. The M1b native ports
-> (`KeystorePort`, `TcpTlsPort`, `DnsPort`, `HttpPort`, `SqlitePort`,
-> `ForegroundKeeper`, `ApkUpdater`, `PluginRegistry`) and SQLite conformance are
-> owned by the ports branch and are not claimed here. There is still no
-> published npm package, no tagged release, and no published APK.
-> `BUILD-PLAN.md` remains the authoritative plan.
+> **Status: M1b code foundation (release blocked).** Stage 0, M0, and M1a are
+> complete on `main`. M1b adds the generic native ports (Keystore, TCP/TLS +
+> STARTTLS, DNS, HTTP, bundled SQLite, foreground service, APK updater, plugin
+> registry), the canonical `schema/sure-apk.schema.json`, the zero-dependency
+> `sure-apk` CLI, the neutral Gradle template, and a tag-only release workflow.
+> There is still no published npm package, tagged release, or published APK.
+> Release remains blocked on physical-arm64 performance evidence and owner
+> signing secrets. `BUILD-PLAN.md` remains the authoritative plan.
 
 ## Why this exists
 
@@ -54,7 +53,7 @@ generic platform plumbing, no domain logic.
 | Package / path | Purpose |
 | --- | --- |
 | `packages/bridge-js` | Zero-dependency TypeScript client SDK for the native bridge: RPC, binary/base64 negotiation, TCP/TLS, DNS, HTTP, Keystore, SQLite, lifecycle, updater. |
-| `packages/android-runtime` | Reusable Kotlin library: hardened `SureWebViewActivity`, origin-checked `BridgeRouter`; native ports are landing on the ports branch. |
+| `packages/android-runtime` | Reusable Kotlin library: hardened `SureWebViewActivity`, origin-checked `BridgeRouter`, and the generic native ports (Keystore, TCP/TLS, DNS, HTTP, bundled SQLite, foreground service, updater, plugin registry) with capability wiring. |
 | `packages/cli` | `sure-apk` zero-runtime-dependency Node 22 CLI: `init`, `build`, `sign`, `manifest`, `merge-manifest`, `verify`, `version`; schema validator; signing from env/stdin only. |
 | `template/` | Minimal pinned Gradle app template hydrated by `sure-apk`; capability-driven permissions/components. |
 | `schema/sure-apk.schema.json` | Canonical consumer manifest schema with `--check`; mirrored inside the CLI package. |
@@ -140,8 +139,8 @@ against the real consumer store.
 | --- | --- |
 | **Stage 0** | **Done 2026-12-06.** Governance/spec delta in the owning product repositories and hub registration; authorizes a generic Android host runtime and unblocks the APK. |
 | **M0** | **Done 2026-12-06 — GO (conditional).** Phase 0 evidence in `docs/phase0-android-spike.md`: WebView floor, bundled-SQLite conformance, TLS/DNS/HTTP, 20 MiB bridge, IME/rotation/renderer death, 16 KB pages, signed APK install/upgrade/rollback. Locked fallbacks: bundled SQLite, base64 negotiation, `minSdk 29`. Physical-arm64 performance and the updater UI remain open. |
-| **M1a** | Hardened WebView shell, bridge router, `bridge-js` core, test harness, CI. **Foundation implemented on `feat/m1a-core`.** |
-| **M1b** | Generic native ports (ports branch), `sure-apk` CLI, schema, template, signing, docs, release scaffolding. **CLI/schema/template/release half implemented on `feat/m1b-cli`; ports + SQLite conformance on the ports branch; npm publication and tag remain blocked.** |
+| **M1a** | Hardened WebView shell, bridge router, `bridge-js` core, test harness, CI. **Done on `main`.** |
+| **M1b** | Generic native ports, `sure-apk` CLI, schema, template, signing, docs, release scaffolding. **Code implemented on `main`; npm publication, tag, and release remain blocked.** |
 | **M2** | First consumer: `sure-mail` standalone Android APK (`sure-mail` `v0.3.0`). |
 | **M3** | Second consumer: `sure-agent-term` standalone Android APK (SSH2 first; optional local PTY only after a separate spike). |
 

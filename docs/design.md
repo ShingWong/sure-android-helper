@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Design decisions — M1a core shell and bridge
+# Design decisions — M1a shell and M1b ports/CLI
 
 > **Scope:** this document records what the current tree actually implements:
-> the M1a shell/bridge and the M1b CLI/schema/template/release-scaffolding half.
-> It does **not** claim the M1b native ports, SQLite conformance, an npm release,
-> a tag, or a published APK. Those remain deferred or blocked as noted.
+> the M1a shell/bridge, the M1b native ports and SQLite conformance, and the
+> M1b CLI/schema/template/release scaffolding. It does **not** claim an npm
+> release, a tag, or a published APK. Those remain blocked as noted.
 
 ## 1. Shell boundary
 
@@ -130,23 +130,27 @@ Local verification used the M0 toolchain: Gradle 8.11.1, AGP 8.10.1, Kotlin
 `androidx.core:core-ktx` 1.17.0. `gradle/verification-metadata.xml` pins
 SHA-256 checksums for resolved artifacts.
 
-## 9. Deferred to the ports branch (not implemented here)
+## 9. Native ports (implemented in M1b)
 
 - `KeystorePort`, `TcpTlsPort`, `DnsPort`, `HttpPort`, `SqlitePort`,
-  `ForegroundKeeper`, `ApkUpdater`, and `PluginRegistry`.
-- SQLite conformance and `node:sqlite` parity.
+  `ForegroundKeeper`, `ApkUpdater`, and `PluginRegistry` live in
+  `packages/android-runtime`; their contracts and limits are in
+  [`ports.md`](ports.md).
+- Bundled SQLite 3.50.1 passed the v6 DDL/migration/FTS5/`RETURNING`/JSON1
+  conformance tests in M0 and the M1b instrumented suite.
+- The generated `MainActivity` registers only the manifest's declared
+  capabilities through `GenericPorts`; an undeclared port fails closed with
+  `E_ANDROID_CAPABILITY_DISABLED`.
 
-The `bridge-js` clients for those ports are complete wire adapters, but they
-have no native handler in this tree; calls fail closed with
-`E_ANDROID_CAPABILITY_DISABLED`.
+Release, signing keys, and physical-device performance remain blocked.
 
 ## 10. Known limitations and risks
 
 - JUnit 4.13.2 is test-only (EPL-1.0) and is never packaged in the AAR. The
   permissive-dependency policy still applies to shipped artifacts; this
   test-only exception is recorded rather than hidden.
-- Physical-arm64 bridge throughput/latency remains an M0 `OPEN` item. The M1a
-  tests prove functional framing and backpressure, not performance.
+- Physical-arm64 bridge throughput/latency remains an M0 `OPEN` item. The
+  M1a/M1b tests prove functional framing and backpressure, not performance.
 - The renderer smoke test uses `WebViewRenderProcess.terminate()`, the same
   supported simulation as M0. It is not an OS OOM/process-kill proof.
 - API 36 is the CI smoke baseline. API 30/33 base64 compatibility is inherited

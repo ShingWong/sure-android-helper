@@ -38,6 +38,17 @@ The details, limits, and verification status are in [`ports.md`](ports.md).
 | `E_ANDROID_MANIFEST_INVALID` | `latest.json` is missing, malformed, non-HTTPS, or names the wrong package. |
 | `E_ANDROID_FOREGROUND` | Notification permission is missing or the foreground service could not start. |
 
+## CLI and signing (M1b)
+
+These codes are emitted by `sure-apk`; they are not bridge errors.
+
+| Code | Meaning |
+| --- | --- |
+| `E_ANDROID_CLI_ARG` | Unknown/malformed argument, or a secret supplied on argv. |
+| `E_ANDROID_CLI_IO` | Manifest, template, work directory, or APK file I/O failure. |
+| `E_ANDROID_SIGNING` | Missing keystore material, `apksigner` failure, or an unverifiable signature. |
+| `E_ANDROID_VERIFY` | APK/manifest/`latest.json` verification failed (hash, signer, SDK, ABI, version, 16 KB alignment). |
+
 ## Shape
 
 ```json

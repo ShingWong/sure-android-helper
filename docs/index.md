@@ -5,7 +5,7 @@
 `@shing.wong/sure-wasm-helper`. This page is the map and the honest status of
 the current tree.
 
-## Status (M1b CLI/schema/release half)
+## Status (M1b code foundation — release blocked)
 
 | Area | State |
 | --- | --- |
@@ -14,7 +14,8 @@ the current tree.
 | Manifest schema | Implemented at `schema/sure-apk.schema.json` with a zero-dependency validator. |
 | `sure-apk` CLI | Implemented: `init`, `build`, `sign`, `manifest`, `merge-manifest`, `verify`, `version`. |
 | Gradle template | Implemented: neutral, pinned wrapper/AGP/Kotlin, capability-driven manifest hydration. |
-| Native ports | **Ports branch owns them** (`KeystorePort`, `TcpTlsPort`, `DnsPort`, `HttpPort`, `SqlitePort`, `ForegroundKeeper`, `ApkUpdater`, `PluginRegistry`). |
+| Native ports | Implemented: `KeystorePort`, `TcpTlsPort`, `DnsPort`, `HttpPort`, `SqlitePort`, `ForegroundKeeper`, `ApkUpdater`, `PluginRegistry`, with JVM and instrumented tests. |
+| Capability wiring | Implemented: the generated `MainActivity` registers only the manifest's declared capabilities through `GenericPorts`. |
 | Release workflow | Scaffolding only; tag-only, protected `release` environment, **blocked**. |
 | npm publication / tag / published APK | **Not done.** No `v0.1.0` tag, no npm publish, no published APK. |
 | Physical-arm64 performance | **OPEN** (physical device required). |
@@ -36,7 +37,7 @@ the current tree.
 | [`licenses.md`](licenses.md) | Permissive policy, inventory, release NOTICE process. |
 | [`phase0-android-spike.md`](phase0-android-spike.md) | M0 measurements and GO/NO-GO evidence. |
 
-## Contracts other branches must match
+## Contracts
 
 - Manifest fields and capability names are defined by
   `schema/sure-apk.schema.json` and documented in [`cli.md`](cli.md).
@@ -45,7 +46,6 @@ the current tree.
 - Release asset key: `android-apk` under `assets`, with `sha256`, `size`,
   `versionCode`, `versionName`, `minSdk`, `targetSdk`, `abi`, and
   `signerSha256` (plus shared `url`, `build`, `builtAt`).
-- New CLI error codes introduced by this branch (to be listed in
-  `docs/errors.md` by the ports/bridge owner): `E_ANDROID_CLI_ARG`,
-  `E_ANDROID_CLI_IO`, `E_ANDROID_SIGNING`, `E_ANDROID_VERIFY`. Manifest failures
-  reuse `E_ANDROID_MANIFEST_INVALID`.
+- CLI error codes: `E_ANDROID_CLI_ARG`, `E_ANDROID_CLI_IO`,
+  `E_ANDROID_SIGNING`, `E_ANDROID_VERIFY`, plus the shared
+  `E_ANDROID_MANIFEST_INVALID`.

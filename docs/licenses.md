@@ -11,13 +11,18 @@ publication, tagged release, or published APK is claimed.
 | Dependency | Version | License | Scope |
 | --- | --- | --- | --- |
 | `androidx.webkit:webkit` | 1.14.0 | Apache-2.0 | Hardened WebView, asset loader, message listener |
-| `androidx.core:core-ktx` | 1.17.0 | Apache-2.0 | `WindowInsetsCompat`, `ContextCompat` |
+| `androidx.core:core-ktx` | 1.17.0 | Apache-2.0 | `WindowInsetsCompat`, `ContextCompat`, `FileProvider` |
+| `androidx.sqlite:sqlite-bundled` | 2.6.1 | Apache-2.0 | Bundled SQLite 3.50.1 for the `sqlite` capability |
+| `dnsjava:dnsjava` | 3.6.3 | BSD-2-Clause | MX/SRV/TXT resolver for the `dns` capability |
+| `org.slf4j:slf4j-api` | 1.7.36 | MIT | Transitive from dnsjava; no binding is shipped |
 | Kotlin standard library | 2.1.21 | Apache-2.0 | Kotlin runtime used by the library |
 
 No GMS, Firebase, analytics, telemetry, GPL, LGPL, AGPL, or BusyBox component is
 present in the runtime dependency graph. The `sure-apk` CLI has zero runtime
 dependencies; its JSON-schema validator is first-party code. The Gradle template
 adds no dependency of its own; it consumes `packages/android-runtime`.
+`dnsjava` is BSD-2-Clause and `slf4j-api` is MIT; neither adds a logging binding
+to the shipped app.
 
 ## Development and test dependencies
 

@@ -6,11 +6,9 @@ web/WASM apps. It packages a product's built UI and `core.wasm` into a hardened,
 sideloadable APK and supplies generic native ports. It is the Android twin of
 `@shing.wong/sure-wasm-helper`.
 
-> **Current phase: M1b split.** Stage 0, M0, and M1a are complete. The M1b CLI
-> half (schema, `sure-apk`, Gradle template, release scaffolding, docs) is
-> implemented on `feat/m1b-cli`; the generic native ports and SQLite
-> conformance are owned by the ports branch. Do not claim a published package,
-> APK, tag, or release before it exists.
+> **Current phase: M1b code foundation (release blocked).** Stage 0, M0, M1a,
+> and the M1b ports/CLI/schema/template are implemented on `main`. Do not claim
+> a published package, APK, tag, or release before it exists.
 
 ## Non-negotiable rules
 
