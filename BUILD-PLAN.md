@@ -4,7 +4,7 @@
 **Status:** Revised build plan (all P0/P1 findings from `BUILD-PLAN-REVIEW.md` resolved; M0 functional evidence committed; the documented M0 fallbacks are applied — bundled SQLite locked, `minSdk 29`, base64 negotiation mandatory). Physical-arm64 performance and the user-confirmed updater UI remain `OPEN`.
 **Repository:** `https://github.com/ShingWong/sure-android-helper` (`@shing.wong/sure-android-helper`)
 **Target Consumers:** `sure-mail` (M2, first consumer), `sure-agent-term` (M3, second consumer)
-**Licence:** MIT (permissive dependencies only: MIT / Apache-2.0 / BSD / ISC; zero GPL, zero Google Play Services / GMS / Firebase)
+**License:** MIT (permissive dependencies only: MIT / Apache-2.0 / BSD / ISC; zero GPL, zero Google Play Services / GMS / Firebase)
 
 ---
 
@@ -37,7 +37,7 @@
 
 ### Non-Negotiable Rules
 
-1. **Permissive licences only + SPDX headers** on every first-party file
+1. **Permissive licenses only + SPDX headers** on every first-party file
    (Kotlin, TypeScript, Gradle, XML, shell, test, Markdown). Every third-party
    dependency must be MIT / Apache-2.0 / BSD / ISC — enforced by a CI third-party
    license scan and generated `NOTICE` (`docs/licenses.md`). Zero GPL/LGPL/AGPL
@@ -398,5 +398,5 @@ Split M1 into two focused milestones so contracts lock cleanly:
   `minSdk`, `abi`, and `signerSha256` into `latest.json`, and `ApkUpdater.kt`
   verifies all four before invoking Android's user-confirmed `PackageInstaller`.
 - **Build hygiene:** Pin Gradle, AGP, Kotlin, JDK, `compileSdk 36`, and build
-  tools; enforce Gradle `verification-metadata.xml`; run third-party licence scan
+  tools; enforce Gradle `verification-metadata.xml`; run third-party license scan
   + `NOTICE` check in CI.

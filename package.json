@@ -1,0 +1,26 @@
+{
+  "//": "SPDX-License-Identifier: MIT",
+  "name": "@shing.wong/sure-android-helper",
+  "version": "0.0.0-m1a",
+  "private": true,
+  "description": "Generic Android packaging and platform-host plumbing for Project Sure web/WASM applications",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "verify": "node scripts/verify.mjs",
+    "verify:gradle": "node scripts/verify.mjs --gradle"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3",
+    "typescript": "5.8.3"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "//": "SPDX-License-Identifier: MIT",
+  "allow": [
+    {
+      "file": "gradle/verification-metadata.xml",
+      "label": "IP address",
+      "match": "4.1.1.4",
+      "reason": "Maven artifact version com.google.android:annotations:4.1.1.4, not a network address."
+    },
+    {
+      "file": "packages/android-runtime/src/test/kotlin/com/shingwong/sure/android/BridgeOriginPolicyTest.kt",
+      "label": "Email address",
+      "match": "user@appassets.androidplatform.net",
+      "reason": "Negative origin test: userinfo must be rejected, so the string is deliberately adversarial."
+    },
+    {
+      "file": "packages/android-runtime/src/test/kotlin/com/shingwong/sure/android/BridgeOriginPolicyTest.kt",
+      "label": "Credentials in URL",
+      "match": "https://user:secret@example.com",
+      "reason": "Negative URL test: userinfo credentials must never open externally, so the string is deliberately adversarial."
+    }
+  ]
+}

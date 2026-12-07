@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="sure_webview_unsupported_title">WebView unsupported</string>
+    <string name="sure_webview_unsupported_message">This device\'s WebView provider is too old to run the app safely. Update Android System WebView or Chrome, then reopen the app.</string>
+    <string name="sure_webview_unsupported_code">Error code: E_ANDROID_WEBVIEW_UNSUPPORTED</string>
+    <string name="sure_webview_unsupported_version">WebView version: %1$s</string>
+    <string name="sure_webview_close">Close</string>
+    <string name="sure_webview_renderer_title">The page stopped</string>
+    <string name="sure_webview_renderer_message">The WebView renderer exited. Reload the app to continue.</string>
+    <string name="sure_webview_reload">Reload</string>
+    <string name="sure_webview_no_browser">No browser is available for this link.</string>
+</resources>

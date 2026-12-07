@@ -12,9 +12,11 @@ sideloadable Android APK** that runs directly on the phone:
   threads, drafts, terminals, xterm, PTYs, or SSH. Product adapters live in the
   product repositories.
 
-> **Status: pre-M0 / design complete.** There is no published npm package and no
-> APK yet. `BUILD-PLAN.md` is the authoritative plan. Stage 0 governance must
-> land before M0 code starts.
+> **Status: M1a core foundation.** The branch `feat/m1a-core` contains the
+> hardened WebView shell, origin-pinned bridge router, zero-dependency
+> `bridge-js` client, JVM/emulator test harness, and CI. There is still no
+> published npm package, no APK, and no M1b native ports or `sure-apk` CLI.
+> `BUILD-PLAN.md` remains the authoritative plan.
 
 ## Why this exists
 
@@ -133,7 +135,7 @@ against the real consumer store.
 | --- | --- |
 | **Stage 0** | **Done 2026-12-06.** Governance/spec delta in the owning product repositories and hub registration; authorizes a generic Android host runtime and unblocks the APK. |
 | **M0** | **Done 2026-12-06 — GO (conditional).** Phase 0 evidence in `docs/phase0-android-spike.md`: WebView floor, bundled-SQLite conformance, TLS/DNS/HTTP, 20 MiB bridge, IME/rotation/renderer death, 16 KB pages, signed APK install/upgrade/rollback. Locked fallbacks: bundled SQLite, base64 negotiation, `minSdk 29`. Physical-arm64 performance and the updater UI remain open. |
-| **M1a** | Hardened WebView shell, bridge router, `bridge-js` core, test harness, CI. |
+| **M1a** | Hardened WebView shell, bridge router, `bridge-js` core, test harness, CI. **Foundation implemented on `feat/m1a-core`.** |
 | **M1b** | Generic native ports, `sure-apk`, signing, docs, npm `v0.1.0`. |
 | **M2** | First consumer: `sure-mail` standalone Android APK (`sure-mail` `v0.3.0`). |
 | **M3** | Second consumer: `sure-agent-term` standalone Android APK (SSH2 first; optional local PTY only after a separate spike). |
@@ -195,6 +197,7 @@ physical arm64 device, never on the software emulator.
 | `docs/bridge-protocol.md` | Wire contract, binary/base64 negotiation, credits, RPCs. |
 | `docs/compatibility.md` | SDK/ABI/WebView/16 KB matrix. |
 | `docs/errors.md` | Stable `E_ANDROID_*` codes. |
+| `docs/licenses.md` | Third-party inventory and the test-only JUnit exception. |
 | `docs/phase0-android-spike.md` | M0 measurements and GO/NO-GO evidence. |
 
 ## Planned repository layout (M1+)

@@ -157,7 +157,7 @@ Evidence:
 
 ## 5. Exp 3 — TLS / STARTTLS / DNS / HTTP
 
-Neutral local servers listen on `0.0.0.0:9443` (HTTPS), `9444` (implicit TLS
+Neutral local servers listen on all interfaces: `9443` (HTTPS), `9444` (implicit TLS
 echo), `9587` (STARTTLS) and `15353/udp` (DNS), reached from the emulator
 through the standard Android emulator host alias. The CA and server key are
 generated at runtime by

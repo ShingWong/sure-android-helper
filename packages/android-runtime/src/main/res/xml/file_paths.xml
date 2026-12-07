@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<paths>
+    <files-path
+        name="updates"
+        path="updates/" />
+    <cache-path
+        name="update-cache"
+        path="updates/" />
+</paths>

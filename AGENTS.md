@@ -6,9 +6,10 @@ web/WASM apps. It packages a product's built UI and `core.wasm` into a hardened,
 sideloadable APK and supplies generic native ports. It is the Android twin of
 `@shing.wong/sure-wasm-helper`.
 
-> **Current phase: pre-M0.** The design is `BUILD-PLAN.md` revision 2. Do not
-> start M0 implementation until Stage 0 governance is committed. Do not claim a
-> published package, APK, or release before it exists.
+> **Current phase: M1a foundation.** Stage 0 and M0 are complete. The core
+> shell, origin-pinned bridge, `bridge-js` client, and test harness exist on
+> `feat/m1a-core`; M1b native ports and the `sure-apk` CLI are not started. Do
+> not claim a published package, APK, or release before it exists.
 
 ## Non-negotiable rules
 
@@ -227,7 +228,7 @@ npx sure-apk merge-manifest --out dist/latest.json dist/latest-*.json
 
 ## Scope discipline
 
-The current phase is **pre-M0**. Stage 0, M0, M1a, M1b, M2, and M3 are
+The current phase is **M1a foundation**. Stage 0, M0, M1a, M1b, M2, and M3 are
 sequential; do not claim a later milestone when only its plan exists. In
 particular:
 
