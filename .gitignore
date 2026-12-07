@@ -10,6 +10,7 @@ coverage/
 .nyc_output/
 *.tsbuildinfo
 *.tgz
+.sure-apk/
 .npmrc
 .npmrc.*
 !.npmrc.example

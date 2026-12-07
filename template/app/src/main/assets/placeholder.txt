@@ -1,0 +1,2 @@
+SPDX-License-Identifier: MIT
+Placeholder asset. sure-apk replaces this file with the consumer's assetsDir.

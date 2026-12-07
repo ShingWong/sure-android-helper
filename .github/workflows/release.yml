@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: MIT
+# Release scaffolding for a consumer APK. This workflow is intentionally blocked
+# until the owner enables it; it never publishes npm and never creates a tag.
+name: Release (Android APK, blocked)
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Tag-only release guard
+    if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse branch pushes and non-v tags
+        run: |
+          set -eu
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "BLOCKED: this workflow runs only for v* tags, never branch pushes." >&2
+            exit 1
+          fi
+          case "${GITHUB_REF_NAME}" in
+            v*) ;;
+            *)
+              echo "BLOCKED: release tag must start with v, got ${GITHUB_REF_NAME}." >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Refuse until the owner enables the release
+        env:
+          SURE_ANDROID_RELEASE_ENABLED: ${{ vars.SURE_ANDROID_RELEASE_ENABLED }}
+        run: |
+          set -eu
+          if [ "${SURE_ANDROID_RELEASE_ENABLED}" != "true" ]; then
+            echo "BLOCKED: Android release remains blocked on physical-arm64 performance evidence and owner signing secrets." >&2
+            echo "Set the repository variable SURE_ANDROID_RELEASE_ENABLED=true only after both are resolved." >&2
+            exit 1
+          fi
+
+  build:
+    name: Build, sign, verify, and describe APK
+    needs: guard
+    if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release
+    steps:
+      - name: Checkout
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up Node 22
+        # actions/setup-node v4.0.4
+        uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Set up JDK 17
+        # actions/setup-java v5.7.0
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        # android-actions/setup-android v4.0.4
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+
+      - name: Install
+        run: npm ci
+
+      - name: Verify repository
+        run: npm run verify
+
+      - name: Build and sign
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SURE_APK_MANIFEST: ${{ vars.SURE_APK_MANIFEST || 'sure-apk.json' }}
+        run: |
+          set -eu
+          npx sure-apk build --manifest "${SURE_APK_MANIFEST}" --sign
+
+      - name: apksigner verify
+        run: |
+          set -eu
+          apk=$(find dist -maxdepth 1 -name '*-signed.apk' -print -quit)
+          test -n "$apk"
+          apksigner verify --verbose --print-certs "$apk"
+
+      - name: SHA-256
+        run: |
+          set -eu
+          apk=$(find dist -maxdepth 1 -name '*-signed.apk' -print -quit)
+          sha256sum "$apk" | tee dist/SHA256SUMS
+
+      - name: latest.json
+        env:
+          SURE_APK_MANIFEST: ${{ vars.SURE_APK_MANIFEST || 'sure-apk.json' }}
+          SURE_APK_ASSET_NAME: ${{ vars.SURE_APK_ASSET_NAME || '' }}
+        run: |
+          set -eu
+          apk=$(find dist -maxdepth 1 -name '*-signed.apk' -print -quit)
+          asset_args=""
+          if [ -n "${SURE_APK_ASSET_NAME}" ]; then
+            asset_args="--asset-name ${SURE_APK_ASSET_NAME}"
+          fi
+          # shellcheck disable=SC2086
+          npx sure-apk manifest \
+            --apk "$apk" \
+            --manifest "${SURE_APK_MANIFEST}" \
+            --out dist/latest.json \
+            --repo "${GITHUB_REPOSITORY}" \
+            --tag "${GITHUB_REF_NAME}" \
+            $asset_args
+
+      - name: Release NOTICE
+        run: |
+          test -f NOTICE.md
+          cp NOTICE.md dist/NOTICE
+
+      - name: Upload release staging
+        # actions/upload-artifact v4.6.0
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
+        with:
+          name: android-release-staging
+          path: |
+            dist/*-signed.apk
+            dist/latest.json
+            dist/SHA256SUMS
+            dist/NOTICE
+          if-no-files-found: error

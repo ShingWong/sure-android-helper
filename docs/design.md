@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Design decisions — M1a core shell and bridge
 
-> **Scope:** this document records what `feat/m1a-core` actually implements.
-> It does **not** claim the M1b native ports, the `sure-apk` CLI, signing, an
-> npm release, or an APK. Those remain deferred.
+> **Scope:** this document records what the current tree actually implements:
+> the M1a shell/bridge and the M1b CLI/schema/template/release-scaffolding half.
+> It does **not** claim the M1b native ports, SQLite conformance, an npm release,
+> a tag, or a published APK. Those remain deferred or blocked as noted.
 
 ## 1. Shell boundary
 
@@ -129,17 +130,14 @@ Local verification used the M0 toolchain: Gradle 8.11.1, AGP 8.10.1, Kotlin
 `androidx.core:core-ktx` 1.17.0. `gradle/verification-metadata.xml` pins
 SHA-256 checksums for resolved artifacts.
 
-## 9. Explicitly deferred to M1b (not implemented here)
+## 9. Deferred to the ports branch (not implemented here)
 
 - `KeystorePort`, `TcpTlsPort`, `DnsPort`, `HttpPort`, `SqlitePort`,
   `ForegroundKeeper`, `ApkUpdater`, and `PluginRegistry`.
 - SQLite conformance and `node:sqlite` parity.
-- `sure-apk` CLI, manifest schema generation, signing, `latest.json`, and the
-  release pipeline.
-- npm publication and a `v0.1.0` tag.
 
 The `bridge-js` clients for those ports are complete wire adapters, but they
-have no native handler in M1a; calls fail closed with
+have no native handler in this tree; calls fail closed with
 `E_ANDROID_CAPABILITY_DISABLED`.
 
 ## 10. Known limitations and risks
@@ -155,3 +153,81 @@ have no native handler in M1a; calls fail closed with
   from the M0 matrix; M1a does not add a second emulator job.
 - Play-updated WebView providers and real public DNS/TLS endpoints remain
   outside this milestone.
+
+## 11. M1b CLI, schema, template, and release scaffolding
+
+### 11.1 One manifest, one validator
+
+`schema/sure-apk.schema.json` is the canonical consumer contract. The CLI
+implements the JSON Schema keywords the contract uses (no dependency) plus
+cross-field invariants: `minSdk <= targetSdk`, `compileSdk >= targetSdk`,
+relative paths without `..`, a PNG/WebP icon, a `specialUse` foreground service
+only when the capability is declared, and exclusion of 32-bit ABIs. Failures
+carry `E_ANDROID_MANIFEST_INVALID` with JSON-pointer detail. The npm package
+ships a byte-identical mirror; `npm run verify` fails on drift.
+
+### 11.2 Single-source versions
+
+`versionSource` points to a JSON file (normally `package.json`). The manifest
+declares `versionCodeFormula: "semver-monotonic"`, mapping
+`MAJOR.MINOR.PATCH` to `MAJOR*1000000 + MINOR*1000 + PATCH`. `build`,
+`version --check`, and `verify --previous` enforce strictly increasing codes
+against the previous `latest.json`. Prerelease labels keep the same numeric
+code; they are not a second version channel.
+
+### 11.3 Template hydration
+
+`template/` is a neutral Gradle application project. `sure-apk build` renders
+`*.tmpl` files, expands `__PACKAGE_PATH__`, copies the consumer `assetsDir` over
+the placeholder, copies the pinned wrapper, and writes an app-specific
+`res/values/sure_apk_config.xml` (app label, FLAG_SECURE hint, update URL).
+The work directory is marked and never silently overwrites a consumer
+directory. The template consumes `packages/android-runtime` as a Gradle project.
+
+The root `gradle/verification-metadata.xml` is owned by the runtime/ports
+branch. Hydration copies it and adds the pinned `com.android.application`
+plugin-marker checksum needed by an application build; the canonical file is not
+edited here.
+
+### 11.4 Capability mapping
+
+The base shell requests no permission. Capabilities add only the documented
+permission/component blocks (`tcp-tls`/`dns`/`http` network access,
+`foreground-service` with `specialUse`, `updater` with `FileProvider`).
+`keystore` and `sqlite` add no Android permission. Permissions are deduplicated.
+The `flagSecure` value is a consumer hint resource, not a silent runtime policy.
+
+### 11.5 Signing
+
+Keystore material and passwords come from environment variables or stdin JSON.
+A base64 keystore is decoded to a mode-`0600` temp file and removed afterwards.
+`apksigner` receives environment-variable *names*, not values, in argv. The CLI
+rejects password flags on argv. It enables v2 and v3 signing; `apksigner 36`
+emits v3 for the `minSdk 29` fixture, and verification accepts either scheme.
+`latest.json` records SHA-256, size, versionCode, versionName, minSdk, targetSdk,
+ABI, and signer SHA-256.
+
+### 11.6 Shared release-manifest compatibility
+
+The Android fragment keeps the `@shing.wong/sure-wasm-helper` shape
+(`version`, `released`, `assets`) and adds fields under the `android-apk` key.
+Desktop installers select an exact platform key, so the Android entry is inert.
+The adapter is intentionally first-party (zero runtime dependency) and mirrors
+the shared shape rather than importing an unpublished package.
+
+### 11.7 Release remains blocked
+
+`.github/workflows/release.yml` is tag-only, uses the protected `release`
+environment, references secrets by name only, and refuses to run unless the
+owner enables it. It does not publish npm, create a tag, or embed a keystore.
+The release gate remains open on physical-arm64 performance evidence and owner
+signing secrets.
+
+### 11.8 Verification actually exercised
+
+`npm test`, `npm run lint`, `npm run verify`, and the structural security gate
+pass. A neutral fixture outside the repository was built end-to-end with the
+real Gradle wrapper and Android SDK: `sure-apk build` produced an unsigned APK,
+`sign` signed it with a throwaway `/tmp` keystore (never committed), and
+`verify` checked the v3 signature, SHA-256, versionCode, minSdk, ABI, and
+`latest.json`. This is fixture evidence, not a published release.

@@ -1,0 +1,34 @@
+{
+  "//": "SPDX-License-Identifier: MIT",
+  "name": "@shing.wong/sure-apk",
+  "version": "0.0.0-m1b",
+  "description": "Zero-dependency sure-apk packaging CLI for generic Android host apps",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "bin": {
+    "sure-apk": "./bin/sure-apk.mjs"
+  },
+  "files": [
+    "bin",
+    "dist/src",
+    "schema"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/sync-schema.mjs",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  }
+}

@@ -12,10 +12,14 @@ sideloadable Android APK** that runs directly on the phone:
   threads, drafts, terminals, xterm, PTYs, or SSH. Product adapters live in the
   product repositories.
 
-> **Status: M1a core foundation.** The branch `feat/m1a-core` contains the
-> hardened WebView shell, origin-pinned bridge router, zero-dependency
-> `bridge-js` client, JVM/emulator test harness, and CI. There is still no
-> published npm package, no APK, and no M1b native ports or `sure-apk` CLI.
+> **Status: M1b CLI/schema/release scaffolding.** The M1a shell, bridge, and
+> `bridge-js` client are implemented. This branch adds the canonical
+> `schema/sure-apk.schema.json`, the zero-dependency `sure-apk` CLI, the neutral
+> Gradle template, and a blocked tag-only release workflow. The M1b native ports
+> (`KeystorePort`, `TcpTlsPort`, `DnsPort`, `HttpPort`, `SqlitePort`,
+> `ForegroundKeeper`, `ApkUpdater`, `PluginRegistry`) and SQLite conformance are
+> owned by the ports branch and are not claimed here. There is still no
+> published npm package, no tagged release, and no published APK.
 > `BUILD-PLAN.md` remains the authoritative plan.
 
 ## Why this exists
@@ -45,15 +49,15 @@ generic platform plumbing, no domain logic.
 - Not a Termux replacement for arbitrary Linux packages.
 - Not an iOS or desktop packaging tool.
 
-## Planned packages (`v0.1.0`)
+## Packages (`v0.1.0` target)
 
 | Package / path | Purpose |
 | --- | --- |
 | `packages/bridge-js` | Zero-dependency TypeScript client SDK for the native bridge: RPC, binary/base64 negotiation, TCP/TLS, DNS, HTTP, Keystore, SQLite, lifecycle, updater. |
-| `packages/android-runtime` | Reusable Kotlin library: hardened `SureWebViewActivity`, origin-checked `BridgeRouter`, `TcpTlsPort`, `DnsPort`, `HttpPort`, `KeystorePort`, M0-selected `SqlitePort`, `ForegroundKeeper`, `ApkUpdater`, `PluginRegistry`. |
-| `packages/cli` | `sure-apk` CLI: `init`, `build`, `sign`, `manifest`, `merge-manifest`, `verify`; schema/version checks; reuses the `sure-wasm-helper` release-manifest module. |
-| `template/` | Minimal pinned Gradle app template hydrated by `sure-apk`. |
-| `schema/sure-apk.schema.json` | Canonical consumer manifest schema with `--check`. |
+| `packages/android-runtime` | Reusable Kotlin library: hardened `SureWebViewActivity`, origin-checked `BridgeRouter`; native ports are landing on the ports branch. |
+| `packages/cli` | `sure-apk` zero-runtime-dependency Node 22 CLI: `init`, `build`, `sign`, `manifest`, `merge-manifest`, `verify`, `version`; schema validator; signing from env/stdin only. |
+| `template/` | Minimal pinned Gradle app template hydrated by `sure-apk`; capability-driven permissions/components. |
+| `schema/sure-apk.schema.json` | Canonical consumer manifest schema with `--check`; mirrored inside the CLI package. |
 
 The Kotlin library ships as source inside the npm tarball so consumers install
 one npm dependency. AndroidX/Kotlin artifacts are still resolved from Google
@@ -86,8 +90,9 @@ A product provides a `sure-apk.json` manifest plus its built assets:
 
 Capabilities decide the generated permissions and runtime registration:
 `keystore`, `sqlite`, `tcp-tls`, `dns`, `http`, `foreground-service`, and
-`updater`. Least privilege is the default; the full matrix is in
-[`BUILD-PLAN.md`](BUILD-PLAN.md).
+`updater`. Least privilege is the default; the base shell requests no
+permission. The full matrix is in [`BUILD-PLAN.md`](BUILD-PLAN.md) and the CLI
+usage is in [`docs/cli.md`](docs/cli.md).
 
 ## Security model
 
@@ -136,28 +141,38 @@ against the real consumer store.
 | **Stage 0** | **Done 2026-12-06.** Governance/spec delta in the owning product repositories and hub registration; authorizes a generic Android host runtime and unblocks the APK. |
 | **M0** | **Done 2026-12-06 — GO (conditional).** Phase 0 evidence in `docs/phase0-android-spike.md`: WebView floor, bundled-SQLite conformance, TLS/DNS/HTTP, 20 MiB bridge, IME/rotation/renderer death, 16 KB pages, signed APK install/upgrade/rollback. Locked fallbacks: bundled SQLite, base64 negotiation, `minSdk 29`. Physical-arm64 performance and the updater UI remain open. |
 | **M1a** | Hardened WebView shell, bridge router, `bridge-js` core, test harness, CI. **Foundation implemented on `feat/m1a-core`.** |
-| **M1b** | Generic native ports, `sure-apk`, signing, docs, npm `v0.1.0`. |
+| **M1b** | Generic native ports (ports branch), `sure-apk` CLI, schema, template, signing, docs, release scaffolding. **CLI/schema/template/release half implemented on `feat/m1b-cli`; ports + SQLite conformance on the ports branch; npm publication and tag remain blocked.** |
 | **M2** | First consumer: `sure-mail` standalone Android APK (`sure-mail` `v0.3.0`). |
 | **M3** | Second consumer: `sure-agent-term` standalone Android APK (SSH2 first; optional local PTY only after a separate spike). |
 
-## Target: build an APK (M1b+)
+## Build an APK (CLI available)
 
-Once the CLI exists, the intended workflow is:
+The consumer workflow is:
 
 ```bash
 # in the consumer repository
 npx sure-apk init
-npx sure-apk build
-npx sure-apk sign            # keystore secrets from env/stdin only
-npx sure-apk verify
-npx sure-apk manifest --apk dist/app-release.apk --tag v0.3.0
+npx sure-apk build --check      # schema, assets, version
+npx sure-apk build              # hydrated Gradle release APK
+npx sure-apk sign               # keystore secrets from env/stdin only
+npx sure-apk verify --apk dist/app-signed.apk --latest dist/latest.json
+npx sure-apk manifest --apk dist/app-signed.apk --manifest sure-apk.json \
+  --repo <owner/repo> --tag v0.3.0
 ```
 
 The released artifact is an APK plus a `latest.json` entry carrying `sha256`,
-`size`, `versionCode`, `minSdk`, `abi`, and `signerSha256`, compatible with the
-existing Sure release manifests. The shared
-`@shing.wong/sure-wasm-helper/manifest` module stays generic and extensible; the
-Android-specific fields are defined and validated by this repository.
+`size`, `versionCode`, `versionName`, `minSdk`, `targetSdk`, `abi`, and
+`signerSha256`, compatible with the existing Sure release manifests. The shared
+`@shing.wong/sure-wasm-helper/manifest` shape stays generic and extensible; the
+Android fields are additive under the `android-apk` asset key, which desktop
+`install.sh`/`install.ps1` ignore because they select an exact platform key.
+
+The CLI was exercised end-to-end against a neutral fixture using a throwaway
+test keystore under `/tmp` (never committed): Gradle produced an unsigned APK,
+`apksigner` signed it, and `sure-apk verify` checked the signature, SHA-256,
+versionCode, minSdk, ABI, and `latest.json`. This is a developer fixture, not a
+published release. Physical-arm64 performance and owner signing secrets remain
+open, and the release workflow is blocked until they are resolved.
 
 ## Development
 
@@ -192,6 +207,8 @@ physical arm64 device, never on the software emulator.
 | --- | --- |
 | [`BUILD-PLAN.md`](BUILD-PLAN.md) | Authoritative design, milestones, locked decisions, M0 matrix. |
 | [`BUILD-PLAN-REVIEW.md`](BUILD-PLAN-REVIEW.md) | Independent review and the findings revision 2 addresses. |
+| [`docs/index.md`](docs/index.md) | Documentation map and honest milestone status. |
+| [`docs/cli.md`](docs/cli.md) | `sure-apk` commands, manifest fields, capability mapping, signing, release status. |
 | `docs/design.md` | ADRs: origin, bridge, SQLite, TLS, signing, governance/spec alignment. |
 | `docs/threat-model.md` | At-rest model, backups, screenshots, key invalidation, logout. |
 | `docs/bridge-protocol.md` | Wire contract, binary/base64 negotiation, credits, RPCs. |
@@ -208,7 +225,9 @@ BUILD-PLAN-REVIEW.md          independent review (kept as the record)
 README.md                     this file
 AGENTS.md                     repository rules for contributors/agents
 LICENSE                       MIT
+NOTICE.md                     release NOTICE inventory and process
 .github/workflows/ci-gate.yml pinned shared Security gate
+.github/workflows/release.yml blocked tag-only release scaffolding
 .github/workflows/repo-hygiene.yml no-brain guard
 schema/sure-apk.schema.json   consumer manifest schema
 packages/bridge-js/           browser/WebView client SDK

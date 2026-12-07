@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ShingWong/sure-android-helper/schema/sure-apk.schema.json",
+  "$comment": "SPDX-License-Identifier: MIT",
+  "title": "sure-apk consumer manifest",
+  "description": "Canonical manifest consumed by the sure-apk packaging CLI. It is product-neutral: the consumer supplies app identity, built assets, SDK levels, ABI filters, and the least-privilege capability set.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "appName",
+    "appId",
+    "versionSource",
+    "versionCodeFormula",
+    "assetsDir",
+    "requiredAssets",
+    "minSdk",
+    "compileSdk",
+    "targetSdk",
+    "abiFilters",
+    "capabilities"
+  ],
+  "properties": {
+    "appName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+      "description": "Human-readable application label. Must not contain control characters."
+    },
+    "appId": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 155,
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$",
+      "description": "Android application id / Java package id (at least two segments)."
+    },
+    "versionSource": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[A-Za-z0-9._/-]+$",
+      "description": "Relative path to a JSON file with a semver 'version' field (for example package.json). Absolute paths and '..' segments are rejected."
+    },
+    "versionCodeFormula": {
+      "type": "string",
+      "enum": ["semver-monotonic"],
+      "description": "Single-source versionCode derivation. 'semver-monotonic' maps MAJOR.MINOR.PATCH to MAJOR*1000000 + MINOR*1000 + PATCH."
+    },
+    "assetsDir": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^[A-Za-z0-9._/-]+$",
+      "description": "Relative directory whose contents become the APK assets/ tree."
+    },
+    "requiredAssets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300,
+        "pattern": "^[A-Za-z0-9._/-]+$"
+      },
+      "description": "Files that must exist relative to assetsDir before a build starts."
+    },
+    "icon": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^[A-Za-z0-9._/-]+$",
+      "description": "Optional relative path to a PNG launcher icon."
+    },
+    "minSdk": {
+      "type": "integer",
+      "minimum": 29,
+      "maximum": 36,
+      "description": "Minimum Android API level. The M0 floor is 29."
+    },
+    "compileSdk": {
+      "type": "integer",
+      "minimum": 29,
+      "maximum": 36,
+      "description": "Android compile SDK. The M0 pin is 36."
+    },
+    "targetSdk": {
+      "type": "integer",
+      "minimum": 29,
+      "maximum": 36,
+      "description": "Android target SDK. The M0 pin is 36."
+    },
+    "abiFilters": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": ["arm64-v8a", "x86_64"]
+      },
+      "description": "Release ABI filters. arm64-v8a is the release target; x86_64 is for development and emulators. 32-bit ABIs are excluded."
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/capability"
+      },
+      "description": "Least-privilege native capability set. Each capability maps to a documented permission/component block."
+    },
+    "fgsType": {
+      "type": ["string", "null"],
+      "enum": [null, "specialUse"],
+      "description": "Foreground-service type. Only the documented 'specialUse' type is allowed; null when the app declares no foreground service."
+    },
+    "flagSecure": {
+      "type": "string",
+      "enum": ["sensitive", "none"],
+      "description": "FLAG_SECURE policy hint emitted as an app resource. 'sensitive' tells the consumer to enable FLAG_SECURE on sensitive screens."
+    },
+    "updateUrl": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 1000,
+      "pattern": "^https://[^\\s]+$",
+      "description": "HTTPS URL of the consumer's latest.json release manifest."
+    },
+    "plugins": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,63}$"
+      },
+      "description": "Consumer-owned native plugin identifiers. The helper never implements product plugins."
+    }
+  },
+  "$defs": {
+    "capability": {
+      "type": "string",
+      "enum": [
+        "keystore",
+        "sqlite",
+        "tcp-tls",
+        "dns",
+        "http",
+        "foreground-service",
+        "updater"
+      ]
+    }
+  }
+}

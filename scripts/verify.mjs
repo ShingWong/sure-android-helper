@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -30,15 +31,16 @@ function assert(condition, message) {
   else fail(message);
 }
 
-function run(command, args) {
+function run(command, args, options = {}) {
   console.log(`\n$ ${command} ${args.join(" ")}`);
   const result = spawnSync(command, args, {
-    cwd: root,
+    cwd: options.cwd ?? root,
     stdio: "inherit",
     env: process.env,
     shell: false,
   });
   if (result.status !== 0) fail(`${command} ${args.join(" ")} exited ${result.status ?? "null"}`);
+  return result.status === 0;
 }
 
 function walk(directory, output) {
@@ -79,6 +81,7 @@ function checkSpdx(files) {
   for (const file of files) {
     if (isBinary(file)) continue;
     if (file === "LICENSE" || file === "package-lock.json" || file === "local.properties") continue;
+    if (file === ".git") continue;
     if (file === ".security-gate.json") continue;
     if (file.endsWith(".tsbuildinfo") || file.endsWith(".log")) continue;
     const text = read(file).slice(0, 4096);
@@ -114,6 +117,7 @@ function checkIpv4(files) {
   const offenders = [];
   for (const file of files) {
     if (isBinary(file) || file === "package-lock.json" || file === "local.properties") continue;
+    if (file === ".git") continue;
     if (file === ".security-gate.json") continue;
     if (file.includes("verification-metadata.xml")) continue;
     const text = read(file);
@@ -206,6 +210,173 @@ function checkPinnedToolchain() {
   );
 }
 
+function checkSchemaContract() {
+  const schemaPath = join(root, "schema", "sure-apk.schema.json");
+  assert(existsSync(schemaPath), "canonical sure-apk schema exists");
+  const schema = JSON.parse(readFileSync(schemaPath, "utf8"));
+  const mirrorPath = join(root, "packages", "cli", "schema", "sure-apk.schema.json");
+  assert(existsSync(mirrorPath), "npm-shipped schema mirror exists");
+  assert(
+    readFileSync(schemaPath).equals(readFileSync(mirrorPath)),
+    "canonical and npm-shipped schema are byte-identical",
+  );
+  const required = schema.required ?? [];
+  for (const field of [
+    "appName",
+    "appId",
+    "versionSource",
+    "versionCodeFormula",
+    "assetsDir",
+    "requiredAssets",
+    "minSdk",
+    "compileSdk",
+    "targetSdk",
+    "abiFilters",
+    "capabilities",
+  ]) {
+    assert(required.includes(field), `schema requires ${field}`);
+  }
+  const capabilities = schema.$defs?.capability?.enum ?? [];
+  assert(
+    JSON.stringify(capabilities) ===
+      JSON.stringify([
+        "keystore",
+        "sqlite",
+        "tcp-tls",
+        "dns",
+        "http",
+        "foreground-service",
+        "updater",
+      ]),
+    "schema capability enum is the locked base set",
+  );
+  assert(schema.properties?.minSdk?.minimum === 29, "schema minSdk floor is 29");
+  const abi = schema.properties?.abiFilters?.items?.enum ?? [];
+  assert(
+    JSON.stringify(abi) === JSON.stringify(["arm64-v8a", "x86_64"]),
+    "schema ABI enum excludes 32-bit",
+  );
+  assert(
+    (schema.properties?.updateUrl?.pattern ?? "").includes("https://"),
+    "schema updateUrl is HTTPS-only",
+  );
+}
+
+function checkCliPackage() {
+  const cli = JSON.parse(read("packages/cli/package.json"));
+  assert(cli.name === "@shing.wong/sure-apk", "CLI package is @shing.wong/sure-apk");
+  assert(cli.bin?.["sure-apk"] === "./bin/sure-apk.mjs", "CLI exposes the sure-apk bin");
+  assert(cli.engines?.node === ">=22", "CLI requires Node 22+");
+  assert(
+    !cli.dependencies || Object.keys(cli.dependencies).length === 0,
+    "CLI has zero runtime dependencies",
+  );
+  assert(cli.files?.includes("schema"), "CLI tarball ships the schema");
+  for (const script of ["build", "test", "lint"]) {
+    assert(typeof cli.scripts?.[script] === "string", `CLI script '${script}' exists`);
+  }
+  const source = ["packages/cli/src/index.ts", "packages/cli/src/schema.ts", "packages/cli/src/version.ts"];
+  for (const file of source) assert(existsSync(join(root, file)), `${file} exists`);
+}
+
+function checkTemplateContract() {
+  for (const file of [
+    "template/settings.gradle.kts.tmpl",
+    "template/build.gradle.kts.tmpl",
+    "template/app/build.gradle.kts.tmpl",
+    "template/app/src/main/AndroidManifest.xml.tmpl",
+    "template/app/src/main/assets/placeholder.txt",
+    "template/gradle/wrapper/gradle-wrapper.properties",
+  ]) {
+    assert(existsSync(join(root, file)), `template file exists: ${file}`);
+  }
+  const rootBuild = read("template/build.gradle.kts.tmpl");
+  assert(rootBuild.includes('id("com.android.application") version "8.10.1"'), "template pins AGP 8.10.1");
+  assert(rootBuild.includes('id("org.jetbrains.kotlin.android") version "2.1.21"'), "template pins Kotlin 2.1.21");
+  assert(
+    read("template/gradle/wrapper/gradle-wrapper.properties").includes("gradle-8.11.1-bin.zip"),
+    "template pins Gradle 8.11.1",
+  );
+  const appBuild = read("template/app/build.gradle.kts.tmpl");
+  assert(appBuild.includes("project(\":android-runtime\")"), "template consumes packages/android-runtime");
+  assert(appBuild.includes("abiFilters"), "template applies abiFilters");
+  const manifest = read("template/app/src/main/AndroidManifest.xml.tmpl");
+  assert(manifest.includes("{{PERMISSIONS}}"), "template hydrates permissions");
+  assert(manifest.includes("{{COMPONENTS}}"), "template hydrates capability components");
+  const productPattern = /\b(IMAP|SMTP|MIME|xterm|PTY|SSH|threads?|draft)\b/i;
+  const templateFiles = [];
+  walk(join(root, "template"), templateFiles);
+  const cliRuntimeFiles = files.filter(
+    (file) => file.startsWith("packages/cli/src/") && /\.(ts|js)$/.test(file),
+  );
+  const offenders = [...templateFiles, ...cliRuntimeFiles].filter((file) => {
+    const absolute = join(root, file);
+    return /\.(ts|js|kts|xml|md|txt|pro|properties)$/.test(file) && productPattern.test(readFileSync(absolute, "utf8"));
+  });
+  assert(offenders.length === 0, `CLI/template remain product-neutral (${offenders.join(", ") || "clean"})`);
+}
+
+function checkNoticeProcess() {
+  assert(existsSync(join(root, "NOTICE.md")), "NOTICE.md exists");
+  const notice = read("NOTICE.md");
+  assert(/SPDX-License-Identifier:\s*MIT/.test(notice), "NOTICE.md carries SPDX MIT");
+  assert(/androidx\.webkit/.test(notice) && /Apache-2\.0/.test(notice), "NOTICE.md records AndroidX/Apache-2.0");
+  assert(/JUnit 4/.test(notice) && /test-only/i.test(notice), "NOTICE.md keeps the JUnit test-only exception honest");
+  const licenses = read("docs/licenses.md");
+  assert(/release NOTICE/i.test(licenses), "docs/licenses.md documents the release NOTICE process");
+  assert(/JUnit 4/.test(licenses) && /EPL-1\.0/.test(licenses), "docs/licenses.md records the test-only JUnit license");
+}
+
+function checkReleaseScaffolding() {
+  const path = ".github/workflows/release.yml";
+  assert(existsSync(join(root, path)), "release workflow exists");
+  const workflow = read(path);
+  assert(/tags:\s*\n\s*-\s*["']v\*["']/.test(workflow), "release workflow is tag-only (v*)");
+  assert(!/^\s*branches:/m.test(workflow), "release workflow declares no branch trigger");
+  assert(/environment:\s*release/.test(workflow), "release workflow uses the protected release environment");
+  for (const secret of [
+    "ANDROID_KEYSTORE_B64",
+    "ANDROID_KEYSTORE_PASSWORD",
+    "ANDROID_KEY_ALIAS",
+    "ANDROID_KEY_PASSWORD",
+  ]) {
+    assert(workflow.includes(`secrets.${secret}`), `release workflow references ${secret} by name`);
+  }
+  assert(/GITHUB_REF_TYPE/.test(workflow), "release workflow guards on GITHUB_REF_TYPE=tag");
+  assert(!/npm\s+publish/.test(workflow), "release workflow does not publish npm");
+  assert(!/git\s+tag/.test(workflow), "release workflow does not create a tag");
+  const uses = [...workflow.matchAll(/^\s*uses:\s*(\S+)/gm)].map((match) => match[1]);
+  const unpinned = uses.filter((value) => !/@[0-9a-f]{40}$/.test(value));
+  assert(uses.length > 0 && unpinned.length === 0, `release actions are pinned by SHA (${unpinned.join(", ") || "all pinned"})`);
+}
+
+function checkCliSmoke() {
+  const bin = join(root, "packages", "cli", "bin", "sure-apk.mjs");
+  assert(existsSync(bin), "sure-apk bin exists after build");
+  const directory = mkdtempSync(join(tmpdir(), "sure-apk-verify-"));
+  const invoke = (args) => {
+    const result = spawnSync(process.execPath, [bin, ...args], {
+      cwd: directory,
+      encoding: "utf8",
+      env: process.env,
+      shell: false,
+      timeout: 120_000,
+    });
+    assert(result.status === 0, `sure-apk ${args.join(" ")} exited ${result.status}: ${result.stderr}`);
+  };
+  try {
+    invoke(["init"]);
+    invoke(["version", "--check"]);
+    invoke(["build", "--check"]);
+    invoke(["build", "--dry-run"]);
+    const plan = JSON.parse(readFileSync(join(directory, ".sure-apk", "build", "sure-apk-build-plan.json"), "utf8"));
+    assert(plan.versionCode === 1000, "CLI dry-run derives versionCode 1000 from 0.1.0");
+    assert(plan.permissions.length === 0, "base fixture declares no permissions");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 function checkGradleSdk() {
   const localProperties = join(root, "local.properties");
   if (!runGradle) return;
@@ -237,10 +408,16 @@ checkHtmlSinks(files);
 checkNoLocalFileUrl(files);
 checkWorkflowPins();
 checkPinnedToolchain();
+checkSchemaContract();
+checkCliPackage();
+checkTemplateContract();
+checkNoticeProcess();
+checkReleaseScaffolding();
 
 run(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "build"]);
 run(process.platform === "win32" ? "npm.cmd" : "npm", ["test"]);
 run(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "lint"]);
+checkCliSmoke();
 checkGradleSdk();
 
 console.log(`\n${checks.length} checks passed, ${failures.length} failed`);

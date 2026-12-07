@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Hydrated by sure-apk from sure-apk.json. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+{{PERMISSIONS}}
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/sure_apk_app_name"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false"{{ICON_ATTRIBUTE}}>
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density|fontScale"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+{{COMPONENTS}}
+    </application>
+
+</manifest>

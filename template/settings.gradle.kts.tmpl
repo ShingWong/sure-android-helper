@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: MIT
+// Minimal Gradle app template for sure-apk. The CLI hydrates this directory and
+// copies the consumer's built assets into app/src/main/assets before building.
+
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "sure-apk-app"
+include(":android-runtime")
+project(":android-runtime").projectDir = file("{{RUNTIME_DIR}}")
+include(":app")
