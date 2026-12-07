@@ -36,9 +36,33 @@ interface BridgeHandler {
     fun handleChunk(handle: String, seq: Long, payload: ByteArray): Any? =
         throw BridgeException(BridgeErrors.CAPABILITY_DISABLED, "streaming is not supported")
 
+    /** Called when the page returns outbound credit for [handle]. */
+    fun onCredit(handle: String, bytes: Int) {}
+
     fun cancel(requestId: Long) {}
 
     fun close() {}
+}
+
+/** Response surface for a handler that completes work off the page's worker. */
+interface BridgeAsyncResponder {
+    fun ok(result: Any?)
+    fun error(code: String, message: String)
+
+    /** Post an unsolicited event on [port]. */
+    fun emit(port: String, event: String, params: Map<String, Any?>)
+
+    /** Queue native-to-page stream bytes under the credit window. */
+    fun sendData(port: String, handle: String, data: ByteArray): Boolean
+}
+
+/**
+ * Opt-in asynchronous dispatch. Returning true means the handler owns the
+ * response and will call the responder exactly once; false falls back to the
+ * synchronous [BridgeHandler.handle] path.
+ */
+interface AsyncBridgeHandler {
+    fun handleAsync(op: String, params: Map<String, Any?>, responder: BridgeAsyncResponder): Boolean
 }
 
 /** The tiny reply surface needed by the pure router and JVM tests. */
@@ -274,6 +298,7 @@ class BridgeRouter(
             return
         }
         releaseOutbound(handle, bytes, sink)
+        for (handler in handlers.values) runCatching { handler.onCredit(handle, bytes) }
         respondOk(sink, id, BridgeJson.obj("credit" to bytes))
     }
 
@@ -351,6 +376,21 @@ class BridgeRouter(
         handler: BridgeHandler,
         sink: BridgeSink,
     ) {
+        val router = this
+        val responder = object : BridgeAsyncResponder {
+            override fun ok(result: Any?) = respondOk(sink, id, result ?: BridgeJson.obj())
+
+            override fun error(code: String, message: String) = respondError(sink, id, code, message)
+
+            override fun emit(port: String, event: String, params: Map<String, Any?>) =
+                emitEvent(port, event, params, sink)
+
+            override fun sendData(port: String, handle: String, data: ByteArray): Boolean =
+                router.sendData(port, handle, data, sink)
+        }
+        if (handler is AsyncBridgeHandler && runCatching { handler.handleAsync(op, params, responder) }.getOrDefault(false)) {
+            return
+        }
         try {
             val result = handler.handle(op, params)
             respondOk(sink, id, result ?: BridgeJson.obj())
@@ -359,6 +399,12 @@ class BridgeRouter(
         } catch (_: Throwable) {
             respondError(sink, id, BridgeErrors.UNEXPECTED, "internal error")
         }
+    }
+
+    /** Post an unsolicited event envelope on [port]. */
+    fun emitEvent(port: String, event: String, params: Map<String, Any?>, sink: BridgeSink) {
+        val envelope = BridgeJson.obj("event" to event, "port" to port, "params" to params)
+        postText(sink, BridgeJson.stringify(envelope))
     }
 
     private fun helloResult(): Map<String, Any?> {

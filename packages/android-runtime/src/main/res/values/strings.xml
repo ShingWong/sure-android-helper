@@ -10,4 +10,8 @@
     <string name="sure_webview_renderer_message">The WebView renderer exited. Reload the app to continue.</string>
     <string name="sure_webview_reload">Reload</string>
     <string name="sure_webview_no_browser">No browser is available for this link.</string>
+    <string name="sure_foreground_channel_name">Active session</string>
+    <string name="sure_foreground_channel_description">Keeps a user-started session running while the app is in the background. The system may still stop the app.</string>
+    <string name="sure_foreground_default_title">Session active</string>
+    <string name="sure_foreground_default_text">Tap to return to the app.</string>
 </resources>

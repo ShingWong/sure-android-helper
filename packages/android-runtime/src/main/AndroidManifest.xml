@@ -5,7 +5,24 @@
 
     <!--
       The base shell opens no sockets and requests no runtime permissions.
-      Capability ports add their own permissions in a consumer manifest merge.
+      Capability permissions are hydrated by the consumer app / sure-apk
+      template, because a library manifest cannot add them conditionally:
+
+        tcp-tls, dns, http, updater:
+          android.permission.INTERNET
+          android.permission.ACCESS_NETWORK_STATE
+        foreground-service:
+          android.permission.FOREGROUND_SERVICE
+          android.permission.FOREGROUND_SERVICE_SPECIAL_USE
+          android.permission.POST_NOTIFICATIONS (requested at runtime on API 33+)
+        updater:
+          android.permission.REQUEST_INSTALL_PACKAGES
+          (plus the user's "install unknown apps" special access)
+        keystore, sqlite:
+          no Android permission
+
+      Components below are generic; they are inert until the matching
+      capability is declared and a consumer calls the port.
     -->
     <application
         android:allowBackup="false"
@@ -20,6 +37,31 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density|fontScale"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".ForegroundKeeperService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="false"
+            tools:targetApi="34">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a user-started session alive while the app is briefly backgrounded. It does not survive OS process death, force-stop, or memory pressure." />
+        </service>
+
+        <receiver
+            android:name=".UpdateInstallReceiver"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.sure.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

@@ -51,6 +51,12 @@ dependencies {
     api("androidx.webkit:webkit:1.14.0")
     api("androidx.core:core-ktx:1.17.0")
 
+    // Locked by M0: bundled modern SQLite (Apache-2.0, SQLite 3.50.1).
+    implementation("androidx.sqlite:sqlite-bundled:2.6.1")
+
+    // Android has no platform MX/SRV/TXT API. dnsjava is BSD-2-Clause.
+    implementation("dnsjava:dnsjava:3.6.3")
+
     // Test-only. JUnit 4 is EPL-1.0 and is never packaged in the runtime AAR.
     testImplementation("junit:junit:4.13.2")
 

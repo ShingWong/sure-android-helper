@@ -27,6 +27,7 @@ object BridgeErrors {
     const val UPDATE_VERSION = "E_ANDROID_UPDATE_VERSION"
     const val INSTALL_PERMISSION = "E_ANDROID_INSTALL_PERMISSION"
     const val MANIFEST_INVALID = "E_ANDROID_MANIFEST_INVALID"
+    const val FOREGROUND = "E_ANDROID_FOREGROUND"
 }
 
 /** Carries a stable public code from a handler or a framing failure. */
