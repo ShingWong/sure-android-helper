@@ -171,6 +171,54 @@ function checkWorkflowPins() {
   assert(existsSync(join(root, ".github/workflows/repo-hygiene.yml")), "repository hygiene workflow is present");
 }
 
+function checkVersionConsistency() {
+  const packages = [
+    "package.json",
+    "packages/bridge-js/package.json",
+    "packages/cli/package.json",
+    "packages/android-runtime/package.json",
+  ];
+  const versions = packages.map((path) => JSON.parse(read(path)).version);
+  assert(
+    versions.every((version) => version === "0.1.0"),
+    `workspace versions are 0.1.0 (${versions.join(", ")})`,
+  );
+  assert(
+    /bridgeVersion:\s*String\s*=\s*"0\.1\.0"/.test(
+      read("packages/android-runtime/src/main/kotlin/com/shingwong/sure/android/BridgeRouter.kt"),
+    ),
+    "bridgeVersion is 0.1.0",
+  );
+  assert(
+    /clientVersion:\s*options\.clientVersion\s*\?\?\s*"0\.1\.0"/.test(
+      read("packages/bridge-js/src/bridge.ts"),
+    ),
+    "bridge-js clientVersion is 0.1.0",
+  );
+}
+
+function checkRegressionContracts() {
+  const updater = read(
+    "packages/android-runtime/src/main/kotlin/com/shingwong/sure/android/ApkUpdater.kt",
+  );
+  assert(/android-apk/.test(updater), "updater unwraps the sure-apk assets[android-apk] shape");
+  assert(/FLAG_MUTABLE/.test(updater), "installer callback is mutable on Android 12+");
+  assert(
+    /STATUS_PENDING_USER_ACTION/.test(updater) && /Intent\.EXTRA_INTENT/.test(updater),
+    "installer receiver launches the system consent intent",
+  );
+  const tcp = read(
+    "packages/android-runtime/src/main/kotlin/com/shingwong/sure/android/TcpTlsPort.kt",
+  );
+  assert(/awaitCreditForRead/.test(tcp), "TCP reads are gated by byte credit");
+  assert(
+    /MAX_OUTBOUND_QUEUE_BYTES/.test(
+      read("packages/android-runtime/src/main/kotlin/com/shingwong/sure/android/BridgeRouter.kt"),
+    ),
+    "outbound stream queue is capped",
+  );
+}
+
 function checkPackagePolicy() {
   const rootPackage = JSON.parse(read("package.json"));
   assert(rootPackage.private === true, "root package is private");
@@ -401,6 +449,8 @@ walk(root, files);
 files.sort();
 
 checkPackagePolicy();
+checkVersionConsistency();
+checkRegressionContracts();
 checkSpdx(files);
 checkIpv4(files);
 checkProductNeutrality(files);

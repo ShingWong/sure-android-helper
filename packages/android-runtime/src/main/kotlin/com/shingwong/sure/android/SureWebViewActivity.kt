@@ -421,7 +421,7 @@ open class SureWebViewActivity : Activity() {
         )
     }
 
-    @Suppress("DEPRECATION")
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
         handleBack()
     }
@@ -431,8 +431,10 @@ open class SureWebViewActivity : Activity() {
         if (web != null && web.canGoBack()) {
             web.goBack()
         } else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
+            // Do not re-dispatch through the deprecated onBackPressed path from
+            // an OnBackInvokedCallback on API 33+: it double-dispatches or
+            // no-ops. This activity is the root shell, so finish it.
+            finish()
         }
     }
 

@@ -17,7 +17,7 @@ data class BridgeConfig(
     val creditWindowBytes: Int = 256 * 1024,
     val listenerName: String = "sureBridge",
     val protocolVersion: Int = 1,
-    val bridgeVersion: String = "0.0.0-m1a",
+    val bridgeVersion: String = "0.1.0",
 ) {
     init {
         require(maxFrameBytes in 1..(1024 * 1024)) { "maxFrameBytes is out of range" }
@@ -71,6 +71,9 @@ interface BridgeSink {
     fun postText(text: String)
     fun postBinary(bytes: ByteArray)
 }
+
+/** Hard cap for a stream whose handler ignores the backpressure signal. */
+private const val MAX_OUTBOUND_QUEUE_BYTES = 4 * 1024 * 1024
 
 /**
  * Origin-pinned bridge router.
@@ -197,7 +200,14 @@ class BridgeRouter(
             if (state.window.tryAcquire(size)) {
                 emitChunk(state, handle, chunk)
             } else {
+                if (state.queuedBytes + size > MAX_OUTBOUND_QUEUE_BYTES) {
+                    throw BridgeException(
+                        BridgeErrors.FRAME_TOO_LARGE,
+                        "outbound queue exceeded its cap",
+                    )
+                }
                 state.queue.addLast(chunk)
+                state.queuedBytes += size
             }
         }
         return state.queue.isEmpty()
@@ -213,8 +223,15 @@ class BridgeRouter(
             val head = state.queue.first()
             if (!state.window.tryAcquire(head.size)) break
             state.queue.removeFirst()
+            state.queuedBytes -= head.size
             emitChunk(state, handle, head)
         }
+    }
+
+    /** Drop all outbound state for a closed stream handle. */
+    @Synchronized
+    fun closeStream(handle: String) {
+        outbound.remove(handle)
     }
 
     @Synchronized
@@ -260,6 +277,9 @@ class BridgeRouter(
             op == "credit" -> handleCreditOp(id, params, sink)
             op == "chunk" -> handleBase64Chunk(id, port, params, sink)
             else -> {
+                if (op == "close") {
+                    BridgeJson.string(params["handle"])?.let(::closeStream)
+                }
                 val handler = handlers[port]
                 if (handler == null) {
                     respondError(sink, id, BridgeErrors.CAPABILITY_DISABLED, "capability $port is disabled")
@@ -403,6 +423,9 @@ class BridgeRouter(
 
     /** Post an unsolicited event envelope on [port]. */
     fun emitEvent(port: String, event: String, params: Map<String, Any?>, sink: BridgeSink) {
+        if (event == "close") {
+            (params["handle"] as? String)?.let(::closeStream)
+        }
         val envelope = BridgeJson.obj("event" to event, "port" to port, "params" to params)
         postText(sink, BridgeJson.stringify(envelope))
     }
@@ -504,6 +527,7 @@ class BridgeRouter(
         val window: CreditWindow,
     ) {
         val queue = ArrayDeque<ByteArray>()
+        var queuedBytes: Int = 0
         var sequence: Long = 0
         var sink: BridgeSink? = null
     }

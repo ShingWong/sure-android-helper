@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
+import androidx.core.content.IntentCompat
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -39,32 +40,40 @@ object UpdateManifestParser {
             throw BridgeException(BridgeErrors.MANIFEST_INVALID, "update manifest is not valid JSON")
         } ?: throw BridgeException(BridgeErrors.MANIFEST_INVALID, "update manifest must be an object")
 
-        val versionCode = BridgeJson.long(root["versionCode"])
+        // `sure-apk merge-manifest` writes the shared release shape:
+        // { version, released, assets: { "android-apk": { ... } } }.
+        // Accept that canonical shape first, then fall back to the flat
+        // fixture shape used by older tests.
+        val androidAsset = BridgeJson.asObject(root["assets"])
+            ?.let { BridgeJson.asObject(it["android-apk"]) }
+        val source = androidAsset ?: root
+
+        val versionCode = BridgeJson.long(source["versionCode"])
             ?.takeIf { it >= 1 }
             ?: throw BridgeException(BridgeErrors.MANIFEST_INVALID, "versionCode is required")
-        val urlText = BridgeJson.string(root["url"]) ?: BridgeJson.string(root["apkUrl"])
+        val urlText = BridgeJson.string(source["url"]) ?: BridgeJson.string(source["apkUrl"])
             ?: throw BridgeException(BridgeErrors.MANIFEST_INVALID, "url is required")
         val url = try {
             HttpPolicy.requireHttpsUrl(urlText)
         } catch (error: BridgeException) {
             throw BridgeException(BridgeErrors.MANIFEST_INVALID, "url must be an https URL", error)
         }
-        val shaText = BridgeJson.string(root["sha256"]) ?: BridgeJson.string(root["apkSha256"])
+        val shaText = BridgeJson.string(source["sha256"]) ?: BridgeJson.string(source["apkSha256"])
             ?: throw BridgeException(BridgeErrors.MANIFEST_INVALID, "sha256 is required")
         if (!Hex.isSha256(shaText)) {
             throw BridgeException(BridgeErrors.MANIFEST_INVALID, "sha256 must be 64 hex characters")
         }
-        val size = BridgeJson.long(root["sizeBytes"]) ?: BridgeJson.long(root["size"])
+        val size = BridgeJson.long(source["sizeBytes"]) ?: BridgeJson.long(source["size"])
         if (size != null && size <= 0) {
             throw BridgeException(BridgeErrors.MANIFEST_INVALID, "sizeBytes must be positive")
         }
-        val signer = BridgeJson.string(root["signerSha256"])
+        val signer = BridgeJson.string(source["signerSha256"])
         if (signer != null && !Hex.isSha256(signer)) {
             throw BridgeException(BridgeErrors.MANIFEST_INVALID, "signerSha256 must be 64 hex characters")
         }
         return UpdateManifest(
             versionCode = versionCode,
-            versionName = BridgeJson.string(root["versionName"]),
+            versionName = BridgeJson.string(source["versionName"]) ?: BridgeJson.string(root["version"]),
             url = url.toString(),
             sha256 = Hex.normalize(shaText),
             sizeBytes = size,
@@ -296,11 +305,20 @@ class ApkUpdater(
                     // FileProvider for a consumer-owned status/details surface.
                     putExtra(EXTRA_APK_URI, uri.toString())
                 }
+                // PackageInstaller writes EXTRA_STATUS and EXTRA_INTENT into
+                // this PendingIntent. Android 12+ requires it to be mutable;
+                // the Intent is explicit (our receiver), so there is no
+                // intent-redirection surface.
+                val mutableFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    android.app.PendingIntent.FLAG_MUTABLE
+                } else {
+                    0
+                }
                 val pending = android.app.PendingIntent.getBroadcast(
                     appContext,
                     sessionId,
                     callback,
-                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or mutableFlag,
                 )
                 session.commit(pending.intentSender)
             }
@@ -432,11 +450,28 @@ class ApkUpdater(
     }
 }
 
-/** Receives the immutable installer callback; never installs on its own. */
+/** Receives the installer callback; never installs on its own. */
 class UpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
-        val status = intent?.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-            ?: PackageInstaller.STATUS_FAILURE
+        if (intent == null) {
+            ApkUpdater.dispatchInstallStatus(PackageInstaller.STATUS_FAILURE)
+            return
+        }
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            // The system consent sheet is described by EXTRA_INTENT. Launching it
+            // is the only way the user-confirmed update can proceed.
+            val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
+            val host = context
+            val launched = confirm != null && host != null && runCatching {
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                host.startActivity(confirm)
+            }.isSuccess
+            ApkUpdater.dispatchInstallStatus(
+                if (launched) status else PackageInstaller.STATUS_FAILURE,
+            )
+            return
+        }
         ApkUpdater.dispatchInstallStatus(status)
     }
 }

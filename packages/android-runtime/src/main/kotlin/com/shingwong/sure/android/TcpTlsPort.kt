@@ -293,11 +293,13 @@ class TcpTlsPort(
     fun credit(handleId: String, bytes: Int) {
         if (bytes <= 0) return
         val handle = handles[handleId] ?: return
-        val updated = (handle.creditAvailable.get().toLong() + bytes)
-            .coerceAtMost(config.creditWindowBytes.toLong())
-            .toInt()
-        handle.creditAvailable.set(updated)
-        handle.creditLock.withLock { handle.creditChanged.signalAll() }
+        handle.creditLock.withLock {
+            val updated = (handle.creditAvailable.get().toLong() + bytes)
+                .coerceAtMost(config.creditWindowBytes.toLong())
+                .toInt()
+            handle.creditAvailable.set(updated)
+            handle.creditChanged.signalAll()
+        }
     }
 
     fun close(handleId: String): Boolean {
@@ -329,8 +331,10 @@ class TcpTlsPort(
                         }
                     }
                     if (!canRead) break@readerLoop
+                    val allowed = awaitCreditForRead(handle)
+                    if (allowed <= 0) break@readerLoop
                     val read = try {
-                        handle.input.read(buffer)
+                        handle.input.read(buffer, 0, allowed)
                     } catch (error: SocketTimeoutException) {
                         // A read timeout is not a close: the socket stays open and
                         // the next read may still succeed.
@@ -358,12 +362,15 @@ class TcpTlsPort(
                             false
                         }
                     }
-                    if (paused) continue@readerLoop
+                    if (paused) {
+                        spendCredit(handle, read)
+                        continue@readerLoop
+                    }
                     if (read < 0) break@readerLoop
                     if (read == 0) continue@readerLoop
+                    spendCredit(handle, read)
                     val chunk = buffer.copyOf(read)
-                    val accepted = onData(handle.id, chunk)
-                    if (!accepted) awaitCredit(handle)
+                    onData(handle.id, chunk)
                 }
             } finally {
                 if (!handle.closed) {
@@ -377,12 +384,27 @@ class TcpTlsPort(
         readerExecutor.execute(runnable)
     }
 
-    private fun awaitCredit(handle: Handle) {
+    /**
+     * Wait until the page has granted at least one byte of read credit and
+     * return the maximum number of bytes this read may consume. Credit is
+     * byte-based: a 64 KiB grant admits at most 64 KiB, not 64 KiB chunks.
+     */
+    private fun awaitCreditForRead(handle: Handle): Int {
         handle.creditLock.withLock {
             while (!handle.closed && handle.creditAvailable.get() <= 0) {
                 handle.creditChanged.await()
             }
-            if (handle.creditAvailable.get() > 0) handle.creditAvailable.decrementAndGet()
+            if (handle.closed) return -1
+            return minOf(config.maxChunkBytes, handle.creditAvailable.get())
+        }
+    }
+
+    /** Spend the bytes actually read; unused credit stays available. */
+    private fun spendCredit(handle: Handle, bytes: Int) {
+        if (bytes <= 0) return
+        handle.creditLock.withLock {
+            handle.creditAvailable.addAndGet(-bytes)
+            handle.creditChanged.signalAll()
         }
     }
 
@@ -454,7 +476,12 @@ class TcpTlsPort(
  */
 class TcpTlsHandler(private val config: TcpTlsConfig = TcpTlsConfig()) : BridgeHandler, AsyncBridgeHandler {
     private val responders = ConcurrentHashMap<String, BridgeAsyncResponder>()
-    private val executor = Executors.newSingleThreadExecutor()
+    // Connects and STARTTLS upgrades must not serialize with writes on other
+    // sockets: one slow handshake would otherwise stall every open stream.
+    private val connectExecutor = Executors.newFixedThreadPool(4)
+    // One ordered writer per open handle. This preserves write order for a
+    // stream without letting a slow socket block writes on other handles.
+    private val writeExecutors = ConcurrentHashMap<String, java.util.concurrent.ExecutorService>()
     private val closed = AtomicBoolean(false)
 
     private val port = TcpTlsPort(
@@ -464,7 +491,9 @@ class TcpTlsHandler(private val config: TcpTlsConfig = TcpTlsConfig()) : BridgeH
             responder.sendData(PORT, handle, data)
         },
         onClose = { handle, code, message ->
-            responders.remove(handle)?.emit(
+            val responder = responders.remove(handle)
+            writeExecutors.remove(handle)?.shutdownNow()
+            responder?.emit(
                 PORT,
                 "close",
                 BridgeJson.obj(
@@ -479,7 +508,7 @@ class TcpTlsHandler(private val config: TcpTlsConfig = TcpTlsConfig()) : BridgeH
     override fun handleAsync(op: String, params: Map<String, Any?>, responder: BridgeAsyncResponder): Boolean {
         return when (op) {
             "open" -> {
-                submit(responder) {
+                submit(connectExecutor, responder) {
                     val result = port.open(
                         host = requireString(params, "host"),
                         port = requireInt(params, "port"),
@@ -491,6 +520,7 @@ class TcpTlsHandler(private val config: TcpTlsConfig = TcpTlsConfig()) : BridgeH
                     )
                     val handle = result["handle"] as String
                     responders[handle] = responder
+                    writeExecutors[handle] = Executors.newSingleThreadExecutor()
                     // Answer the open request before the first data event so the
                     // page has already registered the handle and its credit.
                     responder.ok(result)
@@ -499,7 +529,7 @@ class TcpTlsHandler(private val config: TcpTlsConfig = TcpTlsConfig()) : BridgeH
                 true
             }
             "startTls" -> {
-                submit(responder) {
+                submit(connectExecutor, responder) {
                     val handle = requireString(params, "handle")
                     val result = port.startTls(
                         handle,
@@ -519,6 +549,7 @@ class TcpTlsHandler(private val config: TcpTlsConfig = TcpTlsConfig()) : BridgeH
             "close" -> {
                 val handle = requireString(params, "handle")
                 responders.remove(handle)
+                writeExecutors.remove(handle)?.shutdownNow()
                 BridgeJson.obj("closed" to port.close(handle))
             }
             "credit" -> {
@@ -534,22 +565,28 @@ class TcpTlsHandler(private val config: TcpTlsConfig = TcpTlsConfig()) : BridgeH
         val responder = responders[handle]
             ?: throw BridgeException(BridgeErrors.TCP_CLOSED, "stream is closed")
         if (closed.get()) throw BridgeException(BridgeErrors.BRIDGE_CLOSED, "port is closed")
-        executor.execute {
-            try {
-                port.write(handle, payload)
-            } catch (error: BridgeException) {
-                responder.emit(
-                    PORT,
-                    "error",
-                    BridgeJson.obj("code" to error.code, "message" to error.message),
-                )
-            } catch (_: Throwable) {
-                responder.emit(
-                    PORT,
-                    "error",
-                    BridgeJson.obj("code" to BridgeErrors.TCP_CLOSED, "message" to "stream write failed"),
-                )
+        val executor = writeExecutors[handle]
+            ?: throw BridgeException(BridgeErrors.TCP_CLOSED, "stream is closed")
+        try {
+            executor.execute {
+                try {
+                    port.write(handle, payload)
+                } catch (error: BridgeException) {
+                    responder.emit(
+                        PORT,
+                        "error",
+                        BridgeJson.obj("code" to error.code, "message" to error.message),
+                    )
+                } catch (_: Throwable) {
+                    responder.emit(
+                        PORT,
+                        "error",
+                        BridgeJson.obj("code" to BridgeErrors.TCP_CLOSED, "message" to "stream write failed"),
+                    )
+                }
             }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            throw BridgeException(BridgeErrors.BRIDGE_CLOSED, "port is closed")
         }
         return BridgeJson.obj("accepted" to payload.size)
     }
@@ -562,22 +599,32 @@ class TcpTlsHandler(private val config: TcpTlsConfig = TcpTlsConfig()) : BridgeH
         if (!closed.compareAndSet(false, true)) return
         port.closeAll()
         responders.clear()
-        executor.shutdownNow()
+        for (executor in writeExecutors.values) executor.shutdownNow()
+        writeExecutors.clear()
+        connectExecutor.shutdownNow()
     }
 
-    private fun submit(responder: BridgeAsyncResponder, block: () -> Unit) {
+    private fun submit(
+        executor: java.util.concurrent.ExecutorService,
+        responder: BridgeAsyncResponder,
+        block: () -> Unit,
+    ) {
         if (closed.get()) {
             responder.error(BridgeErrors.BRIDGE_CLOSED, "port is closed")
             return
         }
-        executor.execute {
-            try {
-                block()
-            } catch (error: BridgeException) {
-                responder.error(error.code, error.message)
-            } catch (_: Throwable) {
-                responder.error(BridgeErrors.UNEXPECTED, "internal error")
+        try {
+            executor.execute {
+                try {
+                    block()
+                } catch (error: BridgeException) {
+                    responder.error(error.code, error.message)
+                } catch (_: Throwable) {
+                    responder.error(BridgeErrors.UNEXPECTED, "internal error")
+                }
             }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            responder.error(BridgeErrors.BRIDGE_CLOSED, "port is closed")
         }
     }
 

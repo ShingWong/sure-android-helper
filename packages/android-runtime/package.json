@@ -1,7 +1,7 @@
 {
   "//": "SPDX-License-Identifier: MIT",
   "name": "@shing.wong/sure-android-runtime",
-  "version": "0.0.0-m1a",
+  "version": "0.1.0",
   "description": "Reusable Kotlin Android runtime library for sure-android-helper (source distribution)",
   "license": "MIT",
   "private": true,

@@ -168,7 +168,7 @@ export class SureAndroidBridge {
       maxFrameBytes: requestedMax,
       handshakeTimeoutMs: positiveInteger(options.handshakeTimeoutMs) ?? DEFAULT_HANDSHAKE_TIMEOUT_MS,
       requestTimeoutMs: positiveInteger(options.requestTimeoutMs) ?? DEFAULT_REQUEST_TIMEOUT_MS,
-      clientVersion: options.clientVersion ?? "0.0.0-m1a",
+      clientVersion: options.clientVersion ?? "0.1.0",
     };
     this.negotiatedMaxFrame = requestedMax;
     this.port.onmessage = (event) => this.handleMessage(event.data);

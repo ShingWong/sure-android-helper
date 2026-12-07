@@ -3,6 +3,7 @@ package com.shingwong.sure.android
 
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
@@ -32,6 +33,55 @@ class TcpTlsPortTest {
                 assertEquals(BridgeErrors.TCP_CONNECT, error.code)
             }
             assertTrue(server.isBound)
+        }
+    }
+
+    @Test
+    fun oneCreditGrantAdmitsOneChunkNotOnePerByte() {
+        withServer { server ->
+            val writer = thread(name = "loopback-credit-flood") {
+                runCatching {
+                    server.accept().use { socket ->
+                        val payload = ByteArray(64 * 1024) { 7 }
+                        socket.getOutputStream().write(payload)
+                        socket.getOutputStream().flush()
+                    }
+                }
+            }
+            val chunkBytes = 8 * 1024
+            val delivered = AtomicInteger(0)
+            val port = TcpTlsPort(
+                TcpTlsConfig(
+                    maxChunkBytes = chunkBytes,
+                    creditWindowBytes = chunkBytes,
+                    startTlsPorts = setOf(server.localPort),
+                ),
+                { _, data ->
+                    delivered.addAndGet(data.size)
+                    false
+                },
+                { _, _, _ -> },
+            )
+            val result = port.open(
+                "localhost",
+                server.localPort,
+                tls = false,
+                startTls = true,
+                serverName = null,
+                timeoutMs = 2_000,
+            )
+            val handle = result["handle"] as String
+            port.begin(handle)
+            Thread.sleep(200)
+            assertEquals("reads must wait for the first credit grant", 0, delivered.get())
+            port.credit(handle, chunkBytes)
+            Thread.sleep(500)
+            val afterOneGrant = delivered.get()
+            assertTrue("one $chunkBytes grant delivered $afterOneGrant bytes", afterOneGrant in 1..chunkBytes)
+            Thread.sleep(300)
+            assertEquals("one grant must not release one chunk per byte", afterOneGrant, delivered.get())
+            port.close(handle)
+            writer.join(2_000)
         }
     }
 

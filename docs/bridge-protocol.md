@@ -17,7 +17,7 @@ other origin receives `E_ANDROID_ORIGIN_DENIED` and is never dispatched.
 Request:
 
 ```json
-{ "id": 1, "port": "bridge", "op": "hello", "params": { "protocol": 1, "clientVersion": "0.0.0-m1a", "binarySupported": true, "maxFrameBytes": 65536 } }
+{ "id": 1, "port": "bridge", "op": "hello", "params": { "protocol": 1, "clientVersion": "0.1.0", "binarySupported": true, "maxFrameBytes": 65536 } }
 ```
 
 Result:
@@ -25,7 +25,7 @@ Result:
 ```json
 {
   "protocol": 1,
-  "bridgeVersion": "0.0.0-m1a",
+  "bridgeVersion": "0.1.0",
   "webviewVersion": "133.0.6943.137",
   "capabilities": ["bridge", "echo"],
   "binarySupported": true,
@@ -86,6 +86,11 @@ reverse; the router queues bytes and flushes on:
 ```json
 { "port": "tcp", "op": "credit", "params": { "handle": "tcp-1", "bytes": 65536 } }
 ```
+
+The page must attach its data handler before granting the first credit; native
+does not read a TCP stream before the first grant. Credit is byte-based: one
+65536 grant admits at most 65536 bytes, not 65536 chunks. An outbound queue that
+exceeds its 4 MiB safety cap fails the stream instead of growing without bound.
 
 ## Cancel and close
 

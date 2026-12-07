@@ -1,7 +1,7 @@
 {
   "//": "SPDX-License-Identifier: MIT",
   "name": "@shing.wong/sure-android-bridge",
-  "version": "0.0.0-m1a",
+  "version": "0.1.0",
   "description": "Zero-dependency TypeScript client SDK for the sure-android-helper WebView bridge",
   "license": "MIT",
   "private": true,

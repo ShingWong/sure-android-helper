@@ -8,7 +8,7 @@ ABI filters, and a least-privilege capability set.
 ## Install and help
 
 The workspace package is `packages/cli` (`@shing.wong/sure-apk`, binary
-`sure-apk`). This branch does **not** publish it to npm.
+`sure-apk`). This repository does **not** publish it to npm yet.
 
 ```bash
 npm install
@@ -181,8 +181,7 @@ consumer; the runtime does not silently force it.
 ## Error codes
 
 Manifest/schema failures use `E_ANDROID_MANIFEST_INVALID` with JSON-pointer
-detail. This branch adds CLI-local codes that the bridge/ports owner should add
-to `docs/errors.md`:
+detail. The CLI-local codes are also listed in `docs/errors.md`:
 
 - `E_ANDROID_CLI_ARG` — unknown argument, missing value, or secret on argv.
 - `E_ANDROID_CLI_IO` — filesystem/tool invocation failure.

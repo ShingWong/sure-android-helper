@@ -1,7 +1,7 @@
 {
   "//": "SPDX-License-Identifier: MIT",
   "name": "@shing.wong/sure-apk",
-  "version": "0.0.0-m1b",
+  "version": "0.1.0",
   "description": "Zero-dependency sure-apk packaging CLI for generic Android host apps",
   "license": "MIT",
   "private": true,

@@ -218,6 +218,18 @@ class BridgeRouterTest {
     }
 
     @Test
+    fun closeStreamDropsQueuedOutboundState() {
+        val config = BridgeConfig(maxFrameBytes = 64, maxChunkBytes = 4, creditWindowBytes = 8)
+        val router = BridgeRouter(config = config, binarySupported = false)
+        val sink = RecordingSink()
+        assertFalse(router.sendData("tcp", "h", ByteArray(16) { it.toByte() }, sink))
+        val initial = dataEvents(sink).size
+        router.closeStream("h")
+        router.releaseOutbound("h", 8, sink)
+        assertEquals("closed streams must not retain or emit queued data", initial, dataEvents(sink).size)
+    }
+
+    @Test
     fun outboundBinaryFramesCarryPortHandleAndSequence() {
         val config = BridgeConfig(maxFrameBytes = 64, maxChunkBytes = 4, creditWindowBytes = 8)
         val router = BridgeRouter(config = config, binarySupported = true)

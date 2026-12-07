@@ -66,4 +66,4 @@ third-party runtime package.
    against this inventory, and any new transitive Apache-2.0 notice expanded
    into the distributed NOTICE.
 5. The release remains **BLOCKED** on physical-arm64 performance evidence and
-   owner signing secrets. No release artifact is claimed by this branch.
+   owner signing secrets. No release artifact is claimed.

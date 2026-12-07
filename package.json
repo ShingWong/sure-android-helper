@@ -1,7 +1,7 @@
 {
   "//": "SPDX-License-Identifier: MIT",
   "name": "@shing.wong/sure-android-helper",
-  "version": "0.0.0-m1a",
+  "version": "0.1.0",
   "private": true,
   "description": "Generic Android packaging and platform-host plumbing for Project Sure web/WASM applications",
   "license": "MIT",

@@ -35,6 +35,71 @@ class ApkUpdaterTest {
     }
 
     @Test
+    fun parsesTheSureApkNestedManifest() {
+        val manifest = UpdateManifestParser.parse(
+            """
+            {
+              "version": "1.2.3",
+              "released": "2026-12-07T00:00:00Z",
+              "assets": {
+                "android-apk": {
+                  "url": "https://example.com/app.apk",
+                  "sha256": "$digest",
+                  "size": 2048,
+                  "build": "3e8",
+                  "builtAt": "2026-12-07T00:00:00Z",
+                  "versionCode": 1000,
+                  "versionName": "1.2.3",
+                  "minSdk": 29,
+                  "targetSdk": 36,
+                  "abi": ["arm64-v8a"],
+                  "signerSha256": "${"ab".repeat(32)}"
+                }
+              }
+            }
+            """.trimIndent(),
+        )
+        assertEquals(1000L, manifest.versionCode)
+        assertEquals("1.2.3", manifest.versionName)
+        assertEquals("https://example.com/app.apk", manifest.url)
+        assertEquals(digest, manifest.sha256)
+        assertEquals(2048L, manifest.sizeBytes)
+        assertEquals("ab".repeat(32), manifest.signerSha256)
+    }
+
+    @Test
+    fun nestedManifestFallsBackToTheRootVersionName() {
+        val manifest = UpdateManifestParser.parse(
+            """
+            {
+              "version": "9.9.9",
+              "assets": {
+                "android-apk": {
+                  "url": "https://example.com/app.apk",
+                  "sha256": "$digest",
+                  "versionCode": 9
+                }
+              }
+            }
+            """.trimIndent(),
+        )
+        assertEquals("9.9.9", manifest.versionName)
+        assertNull(manifest.sizeBytes)
+        assertNull(manifest.signerSha256)
+    }
+
+    @Test
+    fun parsesTheExactFixtureEmittedByTheSureApkCli() {
+        val text = checkNotNull(javaClass.getResource("/sure-apk-latest.json")).readText()
+        val manifest = UpdateManifestParser.parse(text)
+        assertEquals(1000L, manifest.versionCode)
+        assertEquals("0.1.0", manifest.versionName)
+        assertEquals("https://example.com/app.apk", manifest.url)
+        assertEquals(8_718_262L, manifest.sizeBytes)
+        assertEquals("59a89eae19cc05ab8aaa078c2cef60e286268d1a1f9190b222ab84e13264637e", manifest.signerSha256)
+    }
+
+    @Test
     fun acceptsDocumentedAliases() {
         val manifest = UpdateManifestParser.parse(
             """{"versionCode":7,"apkUrl":"https://example.com/a.apk","apkSha256":"$digest","size":9}""",

@@ -161,8 +161,10 @@ Enforcement:
 }
 ```
 
-`apkUrl`, `apkSha256`, and `size` are accepted aliases. The flow is deliberately
-split:
+`apkUrl`, `apkSha256`, and `size` are accepted aliases. The updater accepts
+both the canonical `sure-apk merge-manifest` shape
+(`{"version":...,"assets":{"android-apk":{...}}}`) and the flat fixture shape.
+The flow is deliberately split:
 
 1. `check` fetches the manifest (HTTPS, 128 KiB cap) and reports whether the
    `versionCode` is newer. It does not download.
@@ -172,8 +174,10 @@ split:
 3. `install` re-checks the monotonic `versionCode`, the package name, and the APK
    signing-certificate set against the installed app (optional
    `signerSha256` pin), then opens a `PackageInstaller` session and commits it
-   with an immutable `PendingIntent`. The system consent dialog is the final
-   authority; there is no silent install.
+   with an explicit `PendingIntent` that is mutable on Android 12+ (the system
+   writes `EXTRA_STATUS`/`EXTRA_INTENT` into it). The receiver launches the
+   confirmation intent on `STATUS_PENDING_USER_ACTION`; the system dialog is the
+   final authority, and there is no silent install.
 4. If "install unknown apps" is not granted, the call fails with
    `E_ANDROID_INSTALL_PERMISSION`. The runtime never bypasses that check and
    never uses a root or shell install.
@@ -228,12 +232,17 @@ the stable set. All other port failures reuse the reserved M1b codes listed in
 ## Verification status
 
 - JVM tests cover the SQL splitter (triggers, `CASE`, quotes, comments),
-  TCP/TLS host and SNI policy, STARTTLS buffered-byte helper, chunk/frame caps,
-  Keystore name/size/envelope policy, DNS validation and record mapping, HTTP URL
-  and header/body policy, `latest.json` parsing, monotonic version, SHA-256
-  vectors, signer sets, and plugin registration.
+  TCP/TLS host and SNI policy, STARTTLS buffered-byte helper, byte-based read
+  credit and one-grant-one-chunk backpressure, chunk/frame caps, outbound-queue
+  cleanup, Keystore name/size/envelope policy, DNS validation and record
+  mapping, HTTP URL and header/body policy, the exact `sure-apk` nested
+  `latest.json` fixture, monotonic version, SHA-256 vectors, signer sets, and
+  plugin registration.
 - Instrumented tests cover bundled SQLite (FTS5, `RETURNING`, JSON1, pragmas,
   transactions, persistence) and Android Keystore round-trips/non-exportability.
+- The installer receiver's `STATUS_PENDING_USER_ACTION` handling and the
+  Android 12+ mutable callback are covered by source-contract checks; the actual
+  system consent UI remains a MANUAL physical-device check.
 - Not verified here: live TLS/DNS/HTTP servers, PackageInstaller's user-facing
   consent UI, notification-permission UX, physical-device performance, and an
   actual installed-APK update. Those remain product-level and MANUAL/OPEN items.

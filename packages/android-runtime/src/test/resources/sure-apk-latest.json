@@ -1,0 +1,23 @@
+{
+  "//": "SPDX-License-Identifier: MIT",
+  "version": "0.1.0",
+  "released": "2026-12-07T06:39:43.086Z",
+  "assets": {
+    "android-apk": {
+      "url": "https://example.com/app.apk",
+      "sha256": "8af1c6957114abb294495e838b1030a4da62066d999c445b9fcf553571e849d6",
+      "size": 8718262,
+      "build": "3e8",
+      "builtAt": "2026-12-07T06:39:43.086Z",
+      "versionCode": 1000,
+      "versionName": "0.1.0",
+      "minSdk": 29,
+      "targetSdk": 36,
+      "abi": [
+        "arm64-v8a",
+        "x86_64"
+      ],
+      "signerSha256": "59a89eae19cc05ab8aaa078c2cef60e286268d1a1f9190b222ab84e13264637e"
+    }
+  }
+}
