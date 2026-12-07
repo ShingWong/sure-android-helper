@@ -120,13 +120,14 @@ jobs:
         run: ./gradlew :android-runtime:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Upload JVM test report
-        if: always()
+        if: failure()
         # actions/upload-artifact v4.6.0
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
         with:
           name: android-runtime-jvm-tests
           path: packages/android-runtime/build/reports/tests/testDebugUnitTest
           if-no-files-found: ignore
+          retention-days: 3
 
   android-emulator:
     name: Android emulator smoke (API 36 x86_64)
@@ -172,10 +173,11 @@ jobs:
           script: ./gradlew :android-runtime:connectedDebugAndroidTest --no-daemon --stacktrace
 
       - name: Upload instrumented test report
-        if: always()
+        if: failure()
         # actions/upload-artifact v4.6.0
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
         with:
           name: android-runtime-instrumented-tests
           path: packages/android-runtime/build/reports/androidTests/connected
           if-no-files-found: ignore
+          retention-days: 3
